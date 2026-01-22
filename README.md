@@ -1,71 +1,49 @@
-# Employee Financial Wellness Platform
+# SalaryBazaar – Employee Connect Pro (ECP)
 
-A corporate-branded, unified digital hub where employees can access banking and financial services seamlessly within their work ecosystem. Built for **HDFC Bank + Tartan** partnership.
+A corporate-branded, unified digital hub where employees can access **salary accounts**, **mutual funds**, **NPS**, and **insurance** seamlessly within their work ecosystem.
 
-## 🎯 Overview
+## Overview
 
 This platform provides:
-- **AI-Centric Experience**: FinAgent (AI Financial Agent) for personalized recommendations
-- **Hyper-Personalization**: Products based on salary, tenure, and company policies
-- **Pre-approved Offers**: Credit cards, loans, insurance
-- **Goal-Based Planning**: Help employees achieve life goals
-- **HR Management**: Benefits administration and approval workflows
+- **AI-Centric Experience**: FinAgent (AI Financial Agent) for guided journeys
+- **Employee Portal**: Dashboard, Orders, and FinAgent
+- **HR Portal**: Overview, Employees, Benefits (with a gated onboarding flow for “New corporate HR”)
+- **Product focus**: Salary Account, Mutual Funds, NPS, Insurance (no loans/credit cards)
 
-## 🚀 Getting Started
+## Getting Started
 
 ```bash
 npm install
 npm run dev
 ```
 
-The app will start on `http://localhost:5173`
+The app will start on `http://localhost:5173` by default.
 
-## 🔐 Login Credentials
+## URLs
 
-**Mock Authentication** - Use any credentials:
-- **Phone**: Any 10-digit number
-- **OTP**: Any 6-digit number
+- **Employee portal login**: `/employee/login`
+- **Employee dashboard**: `/employee/dashboard`
+- **HR portal login**: `/hr/login`
+- **HR portal overview**: `/hr/overview`
 
-## 📱 Pages & Navigation
+## Pages & Navigation
 
-### Employee Interface
-1. **Login Page** (`/`)
-   - Mobile OTP authentication
-   - Geographic branding on left
+### Employee
+- **Login**: Mobile OTP authentication
+- **Dashboard**: Financial health, recommended offers, journeys, marketplace
+- **Orders**: Active products and request tracking (Salary Account / SIP / NPS / Insurance)
+- **FinAgent**: Guided journeys (Salary Account, SIP, NPS, Insurance)
 
-2. **Dashboard** (after login)
-   - 80/20 split layout
-   - FinAgent AI sidebar
-   - Financial health score
-   - Pre-approved offers
-   - Goal-based journeys
-   - Product marketplace
+### HR
+- **Existing corporate HR**: Access Overview, Employees, Benefits
+- **New corporate HR**: Must complete onboarding (re-uses corporate onboarding agent flow) before other tabs unlock
 
-3. **My Orders** (via navigation button)
-   - Active products (credit cards, insurance, etc.)
-   - Application history
-   - Track status of applications
-
-### HR Portal
-**Note**: The HR Portal is a separate interface for HR administrators (role-based access).
-
-**To access the HR Portal**:
-- Simply navigate to: `http://localhost:5173/#hr`
-- Or append `#hr` to your current URL
-- The HR portal will auto-authenticate (separate role in production)
-
-**HR Features**:
-- Overview dashboard with company metrics
-- Employee directory with HRMS sync
-- Benefits management (enable/disable products)
-- Approval queue for pending applications
-
-## 🎨 Design System
+## Design System
 
 - **Framework**: React + TypeScript + Vite
 - **Styling**: Tailwind CSS + shadcn/ui
 - **Font**: Plus Jakarta Sans
-- **Colors**: HDFC Bank Blue gradient theme
+- **Theme**: SalaryBazaar branding
 - **Components**: shadcn/ui (Button, Card, Badge, Input, etc.)
 
 ## 📂 Project Structure
@@ -84,7 +62,7 @@ src/
 └── main.tsx                      # Entry point
 ```
 
-## 📖 Documentation
+## Documentation
 
 See `PROJECT_DIRECTIONS.md` for comprehensive documentation including:
 - Architecture and design philosophy
@@ -93,7 +71,7 @@ See `PROJECT_DIRECTIONS.md` for comprehensive documentation including:
 - Mock data
 - Development guidelines
 
-## 🔧 Tech Stack
+## Tech Stack
 
 - **React 18** with TypeScript
 - **Vite** for fast development
@@ -101,7 +79,7 @@ See `PROJECT_DIRECTIONS.md` for comprehensive documentation including:
 - **shadcn/ui** for UI components
 - **React Hooks** for state management
 
-## 🎯 Key Features
+## Key Features
 
 ### FinAgent (AI Agent)
 - Smart pre-configured actions
@@ -109,26 +87,23 @@ See `PROJECT_DIRECTIONS.md` for comprehensive documentation including:
 - Personalized responses based on employee profile
 - Natural language interface
 
-### Hyper-Personalization
-- All recommendations based on salary, tenure, financial score
-- Dynamic interest rates
-- Tailored product suggestions
+### Product Focus
+- Salary account onboarding and upgrade
+- Mutual fund SIP journeys
+- NPS enrollment flows
+- Insurance checkups and enrollment
 
 ### HR Management
-- Employee directory with sync
+- Employee directory
 - Benefits administration
-- Approval workflows
-- Analytics dashboard
+- Corporate onboarding gate for new HR
 
-## 🚀 Future Enhancements
+## Future Enhancements
 
 - Real API integration
-- Role-based authentication
 - Document upload & verification
 - Real HRMS sync
-- Bank account linking
 - Mobile app
 
 ---
-
-**Built with ❤️ for HDFC Bank x Tartan**
+**Powered by SalaryBazaar**
