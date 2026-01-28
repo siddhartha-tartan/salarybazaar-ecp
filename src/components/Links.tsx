@@ -19,7 +19,7 @@ export function Links() {
   ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50">
+    <div className="min-h-screen bg-gradient-to-br from-purple-50 via-white to-fuchsia-50">
       <div className="container mx-auto px-4 py-12 max-w-6xl">
         {/* Header */}
         <div className="text-center mb-12">
@@ -36,7 +36,7 @@ export function Links() {
           {links.map((link) => (
             <Card
               key={link.path}
-              className="p-6 hover:shadow-xl transition-all duration-300 hover:scale-105 cursor-pointer border-2 hover:border-blue-400"
+              className="p-6 hover:shadow-xl transition-all duration-300 hover:scale-105 cursor-pointer border-2 hover:border-purple-400"
               onClick={() => (window.location.pathname = link.path)}
             >
               <div className="flex flex-col items-center text-center space-y-4">

@@ -30,8 +30,8 @@
 
   --radius: 0.5rem;
 
-  --gradient-primary: radial-gradient(117.855% 100% at 50.2146% 100%, rgb(110, 154, 255) 0%, rgb(53, 87, 255) 100%);
-  --shadow-primary: rgba(0, 38, 128, 0.01) 0px 113px 32px 0px, rgba(0, 38, 128, 0.04) 0px 72px 29px 0px, rgba(0, 38, 128, 0.15) 0px 41px 24px 0px, rgba(0, 38, 128, 0.26) 0px 18px 18px 0px, rgba(0, 38, 128, 0.29) 0px 5px 10px 0px;
+  --gradient-primary: radial-gradient(117.855% 100% at 50.2146% 100%, rgb(140, 78, 218) 0%, rgb(48, 17, 87) 100%);
+  --shadow-primary: rgba(48, 17, 87, 0.01) 0px 113px 32px 0px, rgba(48, 17, 87, 0.04) 0px 72px 29px 0px, rgba(48, 17, 87, 0.15) 0px 41px 24px 0px, rgba(48, 17, 87, 0.26) 0px 18px 18px 0px, rgba(48, 17, 87, 0.29) 0px 5px 10px 0px;
 
   --sidebar-background: 0 0% 98%;
   --sidebar-foreground: 240 5.3% 26.1%;

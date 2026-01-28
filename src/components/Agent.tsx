@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { AppLayout } from "./AppLayout";
 import { PageTransition } from "./PageTransition";
-import { Bot, Send, IdCard, Shield, Fingerprint, Calendar, User, MapPin, Phone, Mail, Building2, Video, Info, Percent, Receipt, Zap, Timer, Bell, CreditCard, Banknote, Check, LineChart, Wallet } from "lucide-react";
+import { Bot, Send, IdCard, Shield, ShieldPlus, Fingerprint, Calendar, User, MapPin, Phone, Mail, Building2, Video, Info, Percent, Receipt, Zap, Timer, Bell, CreditCard, Banknote, Check, LineChart, Wallet } from "lucide-react";
 
 interface AgentProps {
   onLogout: () => void;
@@ -44,20 +44,21 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
   const [cardActivationOTP, setCardActivationOTP] = useState('123456');
   const [currentStepStartedAt, setCurrentStepStartedAt] = useState<number | null>(null);
   const [selectedLoanOption, setSelectedLoanOption] = useState<string | null>(null);
+  const [selectedTopUpCover, setSelectedTopUpCover] = useState<string | null>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
 
   const userData = {
-    name: "Rahul Sharma",
-    company: "Tech Corp India",
+    name: "Aarav Mehta",
+    company: "NovaTech Solutions Pvt. Ltd.",
     employeeId: "EMP12345",
-    salary: 850000,
-    tenure: 3.5,
-    email: "rahul.sharma@techcorp.in",
-    phone: "+91 98765 43210",
-    pan: "ABCDE1234F",
-    address: "123, MG Road, Bangalore - 560001",
+    salary: 1450000,
+    tenure: 4.2,
+    email: "aarav.mehta@novatech.co.in",
+    phone: "+91 98123 45678",
+    pan: "AABCM1234P",
+    address: "Indiranagar, Bengaluru - 560038",
     aadhaar: "XXXX XXXX 4567",
-    dob: "15/08/1992"
+    dob: "12/04/1991"
   };
 
   const journeyTemplates: JourneyTemplate[] = [
@@ -87,11 +88,19 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
     },
     {
       id: 'insurance',
-      title: 'Insurance Checkup',
+      title: 'Insurance',
       icon: '🛡️',
-      description: 'Health & term coverage review',
+      description: 'Health cover and add-ons',
       keywords: ['insurance', 'health insurance', 'term insurance', 'cover', 'coverage', 'nominee'],
       color: 'from-green-500 to-emerald-600'
+    },
+    {
+      id: 'topup-insurance',
+      title: 'Buy Top-up Insurance',
+      icon: '🛡️',
+      description: 'Add affordable extra health cover',
+      keywords: ['top up', 'top-up', 'topup', 'super top up', 'super top-up', 'top up insurance', 'top-up insurance'],
+      color: 'from-emerald-500 to-teal-600'
     }
   ];
 
@@ -652,7 +661,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
           'Tax Saved: ₹67,500 annually'
         ],
         nextSteps: [
-          'Track via Employee Connect Pro app',
+          'Track via Wipro Corporate Pro',
           'Auto 80C certificate at year-end',
           'Annual rebalancing scheduled'
         ]
@@ -738,7 +747,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
           'Tax optimization active'
         ],
         nextSteps: [
-          'Track via Employee Connect Pro app',
+          'Track via Wipro Corporate Pro',
           'Monthly SMS confirmations',
           'Auto annual portfolio review'
         ]
@@ -808,6 +817,129 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
           additionalReturns: 'Complete family protection'
         },
         action: 'purchase-insurance'
+      },
+      timestamp: Date.now()
+    }]);
+  };
+
+  const handleTopUpInsuranceJourney = async () => {
+    setActiveJourney('topup-insurance');
+    setSelectedTopUpCover(null);
+    setJourneySteps([
+      { label: 'Confirm base cover', status: 'in-progress' },
+      { label: 'Choose top-up cover', status: 'pending' },
+      { label: 'Nominee & payment', status: 'pending' },
+      { label: 'Policy issued', status: 'pending' }
+    ]);
+    setCurrentStepStartedAt(Date.now());
+
+    setMessages(prev => [...prev, {
+      type: 'agent',
+      text: "Let’s add a top-up health plan. It gives you extra cover over your corporate group health policy, at a low premium.",
+      timestamp: Date.now()
+    }]);
+
+    setIsThinking(true);
+    await addThinkingSteps([
+      'Assessing your current health cover...',
+      'Calculating the right top-up amount...',
+      'Preparing options...'
+    ]);
+    setMessages(prev => prev.filter(m => m.type !== 'thinking'));
+    setIsThinking(false);
+
+    setJourneySteps(prev => prev.map((s, i) => i === 0 ? ({ ...s, status: 'completed' }) : i === 1 ? ({ ...s, status: 'in-progress' }) : s));
+
+    setMessages(prev => [...prev, {
+      type: 'interactive',
+      text: 'Recommended top-up options',
+      data: {
+        fields: [
+          { label: 'Base cover', value: 'Group Health Insurance ₹5L (family floater)', verified: true },
+          { label: 'Deductible', value: '₹5L (applies before top-up)', verified: true },
+          { label: 'Suggested', value: 'Top-up cover over ₹5L deductible', verified: true }
+        ]
+      },
+      actions: [
+        { label: 'Choose ₹10L top-up', action: 'select-topup-10l', variant: 'ghost' },
+        { label: 'Choose ₹20L top-up', action: 'select-topup-20l', variant: 'primary' }
+      ],
+      timestamp: Date.now()
+    }]);
+  };
+
+  const handleSelectTopUpPlan = async (coverLabel: '₹10L' | '₹20L') => {
+    setSelectedTopUpCover(coverLabel);
+    setMessages(prev => [...prev, { type: 'user', text: `Selected ${coverLabel} top-up ✓`, timestamp: Date.now() }]);
+
+    setIsThinking(true);
+    await addThinkingSteps([
+      'Calculating premium...',
+      'Checking member eligibility...',
+      'Preparing proposal...'
+    ]);
+    setMessages(prev => prev.filter(m => m.type !== 'thinking'));
+    setIsThinking(false);
+
+    setJourneySteps(prev => prev.map((s, i) => i === 1 ? ({ ...s, status: 'completed' }) : i === 2 ? ({ ...s, status: 'in-progress' }) : s));
+
+    const premium = coverLabel === '₹10L' ? '₹1,650/year' : '₹2,450/year';
+    const coverDetail = coverLabel === '₹10L' ? '₹10L top-up over ₹5L deductible' : '₹20L top-up over ₹5L deductible';
+
+    setMessages(prev => [...prev, {
+      type: 'interactive',
+      text: 'Review and confirm',
+      data: {
+        fields: [
+          { label: 'Plan', value: coverDetail, verified: true },
+          { label: 'Members', value: 'Self + Spouse', verified: true },
+          { label: 'Premium', value: premium, verified: true },
+          { label: 'Payment', value: 'Salary account auto-debit (annual)', verified: true },
+          { label: 'Nominee', value: 'Spouse', verified: false }
+        ]
+      },
+      actions: [
+        { label: 'Confirm & buy', action: 'confirm-topup-purchase', variant: 'primary' }
+      ],
+      timestamp: Date.now()
+    }]);
+  };
+
+  const handleConfirmTopUpPurchase = async () => {
+    const cover = selectedTopUpCover || '₹20L';
+    setMessages(prev => [...prev, { type: 'user', text: 'Confirm & buy ✓', timestamp: Date.now() }]);
+
+    setJourneySteps(prev => prev.map((s, i) => i === 2 ? ({ ...s, status: 'completed' }) : i === 3 ? ({ ...s, status: 'in-progress' }) : s));
+
+    setIsThinking(true);
+    await addThinkingSteps([
+      'Submitting proposal...',
+      'Setting up auto-debit mandate...',
+      'Issuing policy...'
+    ]);
+    await new Promise(resolve => setTimeout(resolve, 700));
+    setMessages(prev => prev.filter(m => m.type !== 'thinking'));
+    setIsThinking(false);
+
+    setJourneySteps(prev => prev.map((s, i) => i === 3 ? ({ ...s, status: 'completed' }) : s));
+    setActiveJourney(null);
+
+    setMessages(prev => [...prev, {
+      type: 'success',
+      data: {
+        title: 'Top-up Insurance Issued',
+        applicationNumber: 'TOP' + Date.now().toString().slice(-8),
+        details: [
+          `Top-up cover: ${cover} over ₹5L deductible`,
+          'Members: Self + Spouse',
+          'Payment: Annual auto-debit from salary account',
+          'E-card available instantly'
+        ],
+        nextSteps: [
+          'Download policy document from My Orders',
+          'Add nominees if required',
+          'Use cashless network for eligible claims'
+        ]
       },
       timestamp: Date.now()
     }]);
@@ -1651,7 +1783,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
       actions: [
         { label: '📈 Start Mutual Fund SIP', action: 'start-mutual-funds', variant: 'primary' },
         { label: '🧾 Enroll in NPS', action: 'start-nps', variant: 'secondary' },
-        { label: '🛡️ Insurance Checkup', action: 'start-insurance', variant: 'ghost' }
+        { label: '🛡️ Insurance', action: 'start-insurance', variant: 'ghost' }
       ],
       timestamp: Date.now()
     }]);
@@ -2354,6 +2486,9 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
         case 'insurance':
           await handleInsuranceJourney();
           break;
+        case 'topup-insurance':
+          await handleTopUpInsuranceJourney();
+          break;
         default:
           // Generic response
           setIsThinking(true);
@@ -2420,8 +2555,21 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
       case 'insurance':
         await handleInsuranceJourney();
         break;
+      case 'topup-insurance':
+        await handleTopUpInsuranceJourney();
+        break;
     }
   };
+
+  useEffect(() => {
+    // Optional deep-link into a specific FinAgent journey (used by HR nudges)
+    if (messages.length > 0) return;
+    const id = localStorage.getItem('sb_finagent_autostart');
+    if (!id) return;
+    localStorage.removeItem('sb_finagent_autostart');
+    const template = journeyTemplates.find(t => t.id === id);
+    if (template) void handleQuickAction(template);
+  }, [messages.length]);
 
   return (
     <AppLayout 
@@ -2468,6 +2616,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
                               {template.id === 'mutual-funds' && <LineChart className="w-3.5 h-3.5" />}
                               {template.id === 'nps' && <Wallet className="w-3.5 h-3.5" />}
                               {template.id === 'insurance' && <Shield className="w-3.5 h-3.5" />}
+                              {template.id === 'topup-insurance' && <ShieldPlus className="w-3.5 h-3.5" />}
                             </span>
                             <div className="flex items-center gap-2 min-w-0 flex-1">
                               <span className="font-semibold text-gray-900 dark:text-white whitespace-nowrap">{template.title}</span>
@@ -2495,7 +2644,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
                       <div key={idx} className={`animate-fadeIn ${currentStepStartedAt && msg.timestamp && msg.timestamp < currentStepStartedAt ? 'opacity-60' : ''}`}>
                         {msg.type === 'user' && (
                           <div className="flex justify-end">
-                            <div className="max-w-[70%] rounded-2xl px-4 py-2.5 text-sm shadow-md bg-gradient-to-tr from-[hsl(var(--primary))] to-blue-600 text-white">
+                            <div className="max-w-[70%] rounded-2xl px-4 py-2.5 text-sm shadow-md bg-gradient-to-tr from-[hsl(var(--primary))] to-purple-700 text-white">
                               <p className="leading-relaxed">{msg.text}</p>
                             </div>
                           </div>
@@ -2503,7 +2652,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
 
                         {msg.type === 'thinking' && msg.steps && (
                           <div className="flex justify-start">
-                            <div className="inline-flex items-center space-x-2 bg-gradient-to-r from-blue-50 to-cyan-50 dark:from-blue-900/20 dark:to-cyan-900/20 rounded-full px-4 py-2 shadow-sm ring-1 ring-blue-100/60 dark:ring-blue-800/40">
+                            <div className="inline-flex items-center space-x-2 bg-gradient-to-r from-purple-50 to-fuchsia-50 dark:from-purple-900/20 dark:to-fuchsia-900/20 rounded-full px-4 py-2 shadow-sm ring-1 ring-purple-100/60 dark:ring-purple-800/40">
                               <div className="flex space-x-1">
                                 <div className="w-1.5 h-1.5 bg-primary rounded-full animate-bounce"></div>
                                 <div className="w-1.5 h-1.5 bg-primary rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
@@ -2516,9 +2665,9 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
 
                         {msg.type === 'agent' && (
                           <div className="flex justify-start">
-                            <div className="max-w-[75%] bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-gray-800 dark:to-gray-750 rounded-2xl px-4 py-2.5 shadow-md ring-1 ring-blue-100/60 dark:ring-gray-700/60">
+                            <div className="max-w-[75%] bg-gradient-to-br from-purple-50 to-indigo-50 dark:from-gray-800 dark:to-gray-750 rounded-2xl px-4 py-2.5 shadow-md ring-1 ring-purple-100/60 dark:ring-gray-700/60">
                               <div className="flex items-start space-x-2">
-                                <div className="w-6 h-6 bg-gradient-to-br from-[hsl(var(--primary))] to-blue-700 rounded-md flex items-center justify-center flex-shrink-0">
+                                <div className="w-6 h-6 bg-gradient-to-br from-[hsl(var(--primary))] to-purple-800 rounded-md flex items-center justify-center flex-shrink-0">
                                   <Bot className="w-3.5 h-3.5 text-white" />
                                 </div>
                                 <p className="text-sm text-gray-800 dark:text-gray-200 leading-relaxed whitespace-pre-line pt-0.5">{formatText(msg.text)}</p>
@@ -2573,6 +2722,9 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
                                           else if (action.action === 'confirm-preferences') handleConfirmPreferences();
                                           else if (action.action === 'confirm-nps-auto') handleConfirmNPSAuto();
                                           else if (action.action === 'confirm-nps-contribution') handleConfirmNPSContribution();
+                                          else if (action.action === 'select-topup-10l') handleSelectTopUpPlan('₹10L');
+                                          else if (action.action === 'select-topup-20l') handleSelectTopUpPlan('₹20L');
+                                          else if (action.action === 'confirm-topup-purchase') handleConfirmTopUpPurchase();
                                           else if (action.action === 'verify-card-details') handleVerifyCardDetails();
                                           else if (action.action === 'verify-card-otp') handleVerifyCardOTP();
                                           else if (action.action === 'finalize-card-activation') handleFinalizeCardActivation();
@@ -2687,8 +2839,12 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
                                           else if (action.action === 'start-mutual-funds') handleMutualFundsJourney();
                                           else if (action.action === 'start-nps') handleNPSJourney();
                                           else if (action.action === 'start-insurance') handleInsuranceJourney();
+                                          else if (action.action === 'start-topup-insurance') handleTopUpInsuranceJourney();
                                           else if (action.action === 'confirm-nps-auto') handleConfirmNPSAuto();
                                           else if (action.action === 'confirm-nps-contribution') handleConfirmNPSContribution();
+                                          else if (action.action === 'select-topup-10l') handleSelectTopUpPlan('₹10L');
+                                          else if (action.action === 'select-topup-20l') handleSelectTopUpPlan('₹20L');
+                                          else if (action.action === 'confirm-topup-purchase') handleConfirmTopUpPurchase();
                                           else if (action.action === 'setup-autopay-salary-account') handleSetupAutopay('salary-account');
                                           else if (action.action === 'setup-autopay-upi') handleSetupAutopay('upi');
                                           else if (action.action === 'verify-cc-aadhaar-otp') handleVerifyAadhaarOTPCredit();
@@ -2973,7 +3129,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
                                           </div>
                                           <div className="w-full bg-gray-200 rounded-full h-2">
                                             <div 
-                                              className="bg-gradient-to-r from-blue-500 to-indigo-600 h-2 rounded-full transition-all duration-1000"
+                                              className="bg-gradient-to-r from-purple-600 to-violet-700 h-2 rounded-full transition-all duration-1000"
                                               style={{ width: `${item.percentage}%` }}
                                             ></div>
                                           </div>
@@ -3125,8 +3281,8 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
 
           {/* Right Sidebar - Task Progress (Conditional) */}
           {(messages.length > 0 || activeJourney || journeySteps.length > 0) && (
-            <div className="w-80 h-full bg-gradient-to-b from-white to-blue-50 dark:from-gray-900 dark:to-gray-800 overflow-y-auto rounded-xl overflow-hidden shadow-sm">
-              <div className="p-4 sticky top-0 z-10 bg-gradient-to-r from-[hsl(var(--primary))] to-blue-600 text-white shadow">
+            <div className="w-80 h-full bg-gradient-to-b from-white to-purple-50 dark:from-gray-900 dark:to-gray-800 overflow-y-auto rounded-xl overflow-hidden shadow-sm">
+              <div className="p-4 sticky top-0 z-10 bg-gradient-to-r from-[hsl(var(--primary))] to-purple-700 text-white shadow">
                 <h3 className="font-semibold text-sm text-white flex items-center">
                   <svg className="w-5 h-5 mr-2 text-white/80" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
@@ -3138,13 +3294,13 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
               <div className="p-4 space-y-4">
                 {/* Active Journey Indicator */}
                 {activeJourney && (
-                  <Card className="p-4 bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 ring-1 ring-blue-100/60 dark:ring-blue-800/60 rounded-lg animate-fadeIn">
+                  <Card className="p-4 bg-gradient-to-br from-purple-50 to-indigo-50 dark:from-purple-900/20 dark:to-indigo-900/20 ring-1 ring-purple-100/60 dark:ring-purple-800/60 rounded-lg animate-fadeIn">
                     <div className="flex items-start space-x-3">
                       <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center flex-shrink-0">
                         <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-xs font-semibold text-blue-900 dark:text-blue-100 mb-1">In Progress</p>
+                        <p className="text-xs font-semibold text-purple-900 dark:text-purple-100 mb-1">In Progress</p>
                         <p className="text-sm text-gray-800 dark:text-gray-200 line-clamp-2">
                           {journeyTemplates.find(t => t.id === activeJourney)?.title || 'Processing...'}
                         </p>

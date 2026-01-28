@@ -12,7 +12,7 @@ interface HRLoginProps {
 
 export const HRLogin: React.FC<HRLoginProps> = ({ onLogin }) => {
   const [mode, setMode] = useState<HRLoginMode>("existing");
-  const [email, setEmail] = useState("hr@democorp.com");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
   const canLogin = useMemo(() => email.trim().length > 0 && password.trim().length > 0, [email, password]);
@@ -22,7 +22,7 @@ export const HRLogin: React.FC<HRLoginProps> = ({ onLogin }) => {
       <div className="flex min-h-screen">
         {/* Left Side - Illustration/Branding */}
         <div className="hidden lg:flex lg:w-1/2 xl:w-3/5 relative overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-br from-purple-700 via-indigo-700 to-blue-700">
+          <div className="absolute inset-0 bg-gradient-to-br from-[#301157] via-purple-800 to-indigo-800">
             <div className="absolute inset-0 bg-black/20" />
 
             {/* Geometric patterns */}
@@ -115,7 +115,7 @@ export const HRLogin: React.FC<HRLoginProps> = ({ onLogin }) => {
             {/* Content overlay */}
             <div className="relative z-10 flex flex-col justify-center h-full px-16 text-white">
               <div className="max-w-xl">
-                <p className="text-xs font-semibold tracking-wider uppercase text-white/80 mb-3">Employee Connect Pro</p>
+                <p className="text-xs font-semibold tracking-wider uppercase text-white/80 mb-3">Wipro Corporate Pro</p>
                 <h1 className="text-5xl font-bold leading-tight mb-6">HR operations, simplified</h1>
                 <p className="text-xl text-white/85 mb-8 leading-relaxed">
                   Manage employee benefits and financial adoption with a single, unified HR portal. New corporates can self-onboard

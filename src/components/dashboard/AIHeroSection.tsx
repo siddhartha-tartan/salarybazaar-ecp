@@ -32,7 +32,7 @@ export const AIHeroSection: React.FC<AIHeroSectionProps> = ({ userName, onOpenCh
     },
     { 
       icon: Shield, 
-      label: 'Insurance Checkup', 
+      label: 'Insurance', 
       description: 'Life + health coverage review',
       gradient: 'from-green-500 to-emerald-600',
       navigateToAgent: false

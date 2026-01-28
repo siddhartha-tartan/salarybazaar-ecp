@@ -25,7 +25,7 @@ export const Orders: React.FC<OrdersProps> = ({ onLogout, onNavigate }) => {
         { label: 'Account Number', value: '50100XXXXXXX' },
         { label: 'IFSC', value: 'SBZR0000001' },
         { label: 'Status', value: 'Active' },
-        { label: 'UPI', value: 'Enabled' },
+        { label: 'UPI', value: 'aarav.mehta@sbzr' },
       ],
       actions: ['View Details', 'Download Welcome Kit', 'Update Nominee']
     },
@@ -37,20 +37,34 @@ export const Orders: React.FC<OrdersProps> = ({ onLogout, onNavigate }) => {
       activatedDate: '28 Sep 2024',
       details: [
         { label: 'Policy Number', value: 'HLT2024092801' },
-        { label: 'Coverage', value: '₹10,00,000' },
+        { label: 'Coverage', value: '₹5,00,000' },
         { label: 'Valid Until', value: '28 Sep 2025' },
-        { label: 'Members', value: 'Self + Family' },
+        { label: 'Members', value: 'Self + Spouse' },
       ],
       actions: ['Download Policy', 'Add Dependents', 'Claim Status']
     },
     {
       id: 3,
+      type: 'Insurance',
+      name: 'Top-up Health Insurance',
+      icon: '🛡️',
+      activatedDate: '03 Oct 2024',
+      details: [
+        { label: 'Policy Number', value: 'TOP2024100307' },
+        { label: 'Top-up Cover', value: '₹20,00,000' },
+        { label: 'Deductible', value: '₹5,00,000' },
+        { label: 'Members', value: 'Self + Spouse' },
+      ],
+      actions: ['Download Policy', 'View Cashless Network', 'Update Nominee']
+    },
+    {
+      id: 4,
       type: 'Mutual Funds',
-      name: 'Monthly SIP',
+      name: 'Monthly SIP (Index + Flexi Cap)',
       icon: '📈',
       activatedDate: '01 Oct 2024',
       details: [
-        { label: 'SIP Amount', value: '₹5,000/month' },
+        { label: 'SIP Amount', value: '₹7,500/month' },
         { label: 'Start Date', value: '01 Oct 2024' },
         { label: 'Mandate', value: 'Salary account auto-debit' },
         { label: 'Status', value: 'Active' },
@@ -58,13 +72,13 @@ export const Orders: React.FC<OrdersProps> = ({ onLogout, onNavigate }) => {
       actions: ['View Portfolio', 'Modify SIP', 'Pause SIP']
     },
     {
-      id: 4,
+      id: 5,
       type: 'NPS',
       name: 'NPS Tier I',
       icon: '🧾',
       activatedDate: '15 Sep 2024',
       details: [
-        { label: 'PRAN', value: 'PRANXXXXXXXX' },
+        { label: 'PRAN', value: 'PRAN 1102 XXXX 7841' },
         { label: 'Contribution', value: '₹3,000/month' },
         { label: 'Mode', value: 'Payroll' },
         { label: 'Status', value: 'Active' },
@@ -94,18 +108,18 @@ export const Orders: React.FC<OrdersProps> = ({ onLogout, onNavigate }) => {
     },
     {
       id: 2,
-      type: 'Health Insurance',
-      name: 'Family Health Cover Enrollment',
+      type: 'Insurance',
+      name: 'Top-up Insurance Purchase',
       icon: '🛡️',
-      appliedDate: '10 Sep 2024',
+      appliedDate: '02 Oct 2024',
       status: 'Approved',
       statusColor: 'bg-green-100 text-green-700',
       progress: 100,
       timeline: [
-        { step: 'Application Submitted', completed: true, date: '10 Sep' },
-        { step: 'KYC Verified', completed: true, date: '12 Sep' },
-        { step: 'Enrollment Confirmed', completed: true, date: '18 Sep' },
-        { step: 'Policy Issued', completed: true, date: '20 Sep' },
+        { step: 'Application Submitted', completed: true, date: '02 Oct' },
+        { step: 'Eligibility Check', completed: true, date: '02 Oct' },
+        { step: 'Mandate Setup', completed: true, date: '03 Oct' },
+        { step: 'Policy Issued', completed: true, date: '03 Oct' },
       ],
       nextAction: 'Download policy document'
     },

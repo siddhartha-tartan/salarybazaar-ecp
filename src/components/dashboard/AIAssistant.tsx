@@ -21,7 +21,7 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userName, isExpanded, 
     { Icon: Building2, label: 'Open salary account', action: 'salary' },
     { Icon: LineChart, label: 'Start a SIP', action: 'sip' },
     { Icon: Wallet, label: 'Enroll in NPS', action: 'nps' },
-    { Icon: Shield, label: 'Insurance checkup', action: 'insurance' },
+    { Icon: Shield, label: 'Insurance', action: 'insurance' },
   ];
 
   const handleQuickAction = (action: string) => {
@@ -53,7 +53,7 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ userName, isExpanded, 
         'salary': "Sure. Here’s a fast salary account setup flow:\n\n1. Confirm your employee details\n2. eKYC (PAN + Aadhaar)\n3. Schedule video KYC\n4. Activate account and enable UPI\n\nDo you want me to start the salary account journey?",
         'sip': "Great. A simple SIP plan based on your profile:\n\n1. Start with ₹5k/month (increase later)\n2. Choose a mix of equity + hybrid funds\n3. Set a goal (emergency fund / retirement / short-term)\n\nWhat’s your goal and time horizon?",
         'nps': "Perfect. NPS onboarding checklist:\n\n1. Open Tier I account\n2. Choose an allocation (Auto or Active)\n3. Set payroll contribution / monthly top-up\n4. Track retirement corpus over time\n\nDo you want payroll contribution enabled?",
-        'insurance': "Let’s do a quick insurance checkup:\n\n1. Health: ensure family floater coverage is sufficient\n2. Term life: align cover with dependents and liabilities\n3. Nominees: verify details for all policies\n\nDo you want health or term cover first?"
+        'insurance': "Let’s review your insurance:\n\n1. Health: ensure family floater coverage is sufficient\n2. Term life: align cover with dependents and liabilities\n3. Nominees: verify details for all policies\n\nDo you want health or term cover first?"
       };
 
       let responseText = "I understand you're interested in that! Let me analyze your profile and suggest the best options. Could you provide more details about your timeline and budget?";

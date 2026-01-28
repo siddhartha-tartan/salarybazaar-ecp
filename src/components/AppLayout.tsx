@@ -20,15 +20,15 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
 }) => {
   // Mock user data - in real app, this would come from API/context
   const userData = {
-    name: "Rahul Sharma",
-    company: "Tech Corp India",
+    name: "Aarav Mehta",
+    company: "NovaTech Solutions Pvt. Ltd.",
     employeeId: "EMP12345",
-    salary: 850000,
-    tenure: 3.5,
+    salary: 1450000,
+    tenure: 4.2,
   };
 
   return (
-    <div className="flex h-screen overflow-hidden bg-gradient-to-br from-blue-50/50 via-white to-indigo-50/50 dark:from-gray-900 dark:to-gray-800">
+    <div className="flex h-screen overflow-hidden bg-gradient-to-br from-purple-50/60 via-white to-fuchsia-50/50 dark:from-gray-900 dark:to-gray-800">
       {/* Sidebar */}
       <Sidebar 
         portal={portal}

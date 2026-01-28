@@ -36,11 +36,11 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-blue-100 to-indigo-100 dark:from-gray-900 dark:to-gray-800">
+    <div className="min-h-screen bg-gradient-to-br from-purple-50 via-fuchsia-50 to-indigo-50 dark:from-gray-900 dark:to-gray-800">
       <div className="flex min-h-screen">
         {/* Left Side - Geographic Image/Illustration */}
         <div className="hidden lg:flex lg:w-1/2 xl:w-3/5 relative overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-br from-[hsl(var(--primary))] to-blue-700">
+          <div className="absolute inset-0 bg-gradient-to-br from-[#301157] via-purple-800 to-indigo-800">
             <div className="absolute inset-0 bg-black/20"></div>
             {/* Geometric patterns */}
             <div className="absolute top-20 left-20 w-32 h-32 rounded-full border-2 border-white/30"></div>
@@ -54,7 +54,7 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
                 <h1 className="text-5xl font-bold leading-tight mb-6">
                   Your Financial Wellness Partner
                 </h1>
-                <p className="text-xl text-blue-100 mb-8 leading-relaxed">
+                <p className="text-xl text-purple-100 mb-8 leading-relaxed">
                   Access banking and financial services seamlessly within your work ecosystem. 
                   Get personalized financial products based on your profile.
                 </p>
@@ -65,7 +65,7 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
                   </div>
                   <div className="flex items-center space-x-2">
                     <div className="w-2 h-2 bg-green-400 rounded-full"></div>
-                    <span className="text-sm">Instant Loans</span>
+                    <span className="text-sm">Insurance Benefits</span>
                   </div>
                   <div className="flex items-center space-x-2">
                     <div className="w-2 h-2 bg-green-400 rounded-full"></div>

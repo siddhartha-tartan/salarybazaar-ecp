@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { PageTransition } from "./PageTransition";
-import { TrendingUp, Users, CreditCard, Building2, BarChart3, RefreshCw } from "lucide-react";
+import { TrendingUp, Users, CreditCard, Building2, BarChart3, RefreshCw, Bell, CheckCircle2 } from "lucide-react";
 
 interface HRContentProps {
   activeTab: string;
@@ -24,7 +24,7 @@ export const HRContent: React.FC<HRContentProps> = ({ activeTab, onTabChange }) 
   const [showSetup, setShowSetup] = useState(false);
   const [syncStep, setSyncStep] = useState<'provider' | 'credentials' | 'datapoints' | 'connecting' | 'success'>('provider');
   const [selectedProvider, setSelectedProvider] = useState<string>('');
-  const [credentials, setCredentials] = useState({ apiKey: 'sk_live_abc123xyz789demo', domain: 'demo-company.hrms.com' });
+  const [credentials, setCredentials] = useState({ apiKey: '', domain: '' });
   // Existing HR should never be blocked by an "HRMS not connected" empty state.
   // We still keep the setup flow available optionally via `showSetup`.
   const [isSetupComplete, setIsSetupComplete] = useState(true);
@@ -69,7 +69,7 @@ export const HRContent: React.FC<HRContentProps> = ({ activeTab, onTabChange }) 
   // Generate 1247 employees with realistic data including all details
   const generateEmployees = () => {
     const baseNames = [
-      'Rahul Sharma', 'Priya Mehta', 'Amit Kumar', 'Sneha Patel', 'Vikram Singh',
+      'Aarav Mehta', 'Priya Mehta', 'Amit Kumar', 'Sneha Patel', 'Vikram Singh',
       'Anita Desai', 'Rohan Gupta', 'Kavya Reddy', 'Arjun Nair', 'Divya Iyer',
       'Sanjay Malhotra', 'Neha Kapoor', 'Aditya Chopra', 'Pooja Verma', 'Karan Joshi',
       'Simran Kaur', 'Ravi Prasad', 'Anjali Bhatt', 'Nikhil Agarwal', 'Swati Menon',
@@ -111,7 +111,7 @@ export const HRContent: React.FC<HRContentProps> = ({ activeTab, onTabChange }) 
         score,
         products,
         status: 'active',
-        email: `${name.toLowerCase().replace(/\s+/g, '.')}@democorp.com`,
+        email: `${name.toLowerCase().replace(/\s+/g, '.')}@novatech.co.in`,
         phone: `+91 ${Math.floor(Math.random() * 9000000000 + 1000000000)}`,
         joiningDate: joiningDate.toLocaleDateString('en-IN', { year: 'numeric', month: 'long', day: 'numeric' }),
         reportingManager: baseNames[Math.floor(Math.random() * baseNames.length)],
@@ -128,6 +128,109 @@ export const HRContent: React.FC<HRContentProps> = ({ activeTab, onTabChange }) 
   };
 
   const [employees, setEmployees] = useState<any[]>(() => generateEmployees());
+
+  type HRNudgeType =
+    | 'salary-account'
+    | 'sip'
+    | 'nps'
+    | 'topup-insurance'
+    | 'nominee';
+
+  type HRNudge = {
+    id: string;
+    employeeId: string;
+    employeeEmail: string;
+    employeeName: string;
+    type: HRNudgeType;
+    title: string;
+    message: string;
+    createdAt: number;
+    createdBy: string;
+    acknowledgedAt?: number;
+  };
+
+  const NUDGES_KEY = 'sb_hr_nudges_v1';
+
+  const loadNudges = (): HRNudge[] => {
+    try {
+      const raw = localStorage.getItem(NUDGES_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const saveNudges = (nudges: HRNudge[]) => {
+    localStorage.setItem(NUDGES_KEY, JSON.stringify(nudges));
+  };
+
+  const nudgeOptions: Array<{ type: HRNudgeType; title: string; message: (emp: any) => string }> = [
+    {
+      type: 'salary-account',
+      title: 'Complete salary account setup',
+      message: (emp) => `Hi ${String(emp?.name || '').split(' ')[0] || 'there'}, please complete your salary account activation so salary credits route seamlessly.`
+    },
+    {
+      type: 'sip',
+      title: 'Start a monthly SIP',
+      message: (emp) => `Hi ${String(emp?.name || '').split(' ')[0] || 'there'}, start a monthly SIP to build long-term wealth. You can begin with a small amount and step up later.`
+    },
+    {
+      type: 'nps',
+      title: 'Enable NPS payroll contribution',
+      message: (emp) => `Hi ${String(emp?.name || '').split(' ')[0] || 'there'}, enable NPS payroll contribution to boost your retirement savings. It takes just a few minutes to set up.`
+    },
+    {
+      type: 'topup-insurance',
+      title: 'Buy top-up health insurance',
+      message: (emp) => `Hi ${String(emp?.name || '').split(' ')[0] || 'there'}, consider adding a top-up health plan for extra coverage at a low premium over your base cover.`
+    },
+    {
+      type: 'nominee',
+      title: 'Update nominees',
+      message: (emp) => `Hi ${String(emp?.name || '').split(' ')[0] || 'there'}, please update nominees for your salary account and policies to keep your records up to date.`
+    }
+  ];
+
+  const [nudgeType, setNudgeType] = useState<HRNudgeType>('salary-account');
+  const [nudgeNote, setNudgeNote] = useState<string>('');
+  const [lastNudgeSent, setLastNudgeSent] = useState<{ employeeId: string; at: number } | null>(null);
+  const [quickNudgeOpen, setQuickNudgeOpen] = useState(false);
+  const [quickNudgeEmployee, setQuickNudgeEmployee] = useState<any | null>(null);
+
+  const handleSendNudge = (emp: any) => {
+    const selected = nudgeOptions.find(o => o.type === nudgeType) || nudgeOptions[0];
+    const now = Date.now();
+    const next: HRNudge = {
+      id: `n_${now}_${Math.random().toString(16).slice(2)}`,
+      employeeId: emp?.id || '',
+      employeeEmail: emp?.email || '',
+      employeeName: emp?.name || '',
+      type: selected.type,
+      title: selected.title,
+      message: (nudgeNote || selected.message(emp)).trim(),
+      createdAt: now,
+      createdBy: 'HR Admin'
+    };
+    const curr = loadNudges();
+    saveNudges([next, ...curr].slice(0, 200));
+    setLastNudgeSent({ employeeId: emp?.id || '', at: now });
+    setTimeout(() => setLastNudgeSent(null), 3000);
+    setNudgeNote('');
+  };
+
+  const openQuickNudge = (emp: any) => {
+    setQuickNudgeEmployee(emp);
+    setQuickNudgeOpen(true);
+  };
+
+  const isSentRecentlyFor = (empId?: string) => {
+    if (!empId || !lastNudgeSent) return false;
+    if (lastNudgeSent.employeeId !== empId) return false;
+    return Date.now() - lastNudgeSent.at < 3000;
+  };
 
   const [benefits, setBenefits] = useState([
     {
@@ -267,7 +370,7 @@ export const HRContent: React.FC<HRContentProps> = ({ activeTab, onTabChange }) 
         <div className="max-w-3xl mx-auto">
           {/* Header */}
           <div className="text-center mb-6">
-            <div className="w-16 h-16 bg-gradient-to-br from-[hsl(var(--primary))] to-blue-700 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
+            <div className="w-16 h-16 bg-gradient-to-br from-[hsl(var(--primary))] to-purple-800 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
               <Building2 className="w-8 h-8 text-white" />
             </div>
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Welcome to HR Portal</h1>
@@ -490,7 +593,7 @@ export const HRContent: React.FC<HRContentProps> = ({ activeTab, onTabChange }) 
                               onChange={() => toggleDataPoint(dp.id)}
                               className="sr-only peer"
                             />
-                            <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600 peer-disabled:opacity-50"></div>
+                            <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-purple-300 dark:peer-focus:ring-purple-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-gray-600 peer-checked:bg-primary peer-disabled:opacity-50"></div>
                           </label>
                         </div>
                       ))}
@@ -521,7 +624,7 @@ export const HRContent: React.FC<HRContentProps> = ({ activeTab, onTabChange }) 
                               onChange={() => toggleDataPoint(dp.id)}
                               className="sr-only peer"
                             />
-                            <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600 peer-disabled:opacity-50"></div>
+                            <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-purple-300 dark:peer-focus:ring-purple-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-gray-600 peer-checked:bg-primary peer-disabled:opacity-50"></div>
                           </label>
                         </div>
                       ))}
@@ -552,7 +655,7 @@ export const HRContent: React.FC<HRContentProps> = ({ activeTab, onTabChange }) 
                               onChange={() => toggleDataPoint(dp.id)}
                               className="sr-only peer"
                             />
-                            <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600 peer-disabled:opacity-50"></div>
+                            <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-purple-300 dark:peer-focus:ring-purple-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-gray-600 peer-checked:bg-primary peer-disabled:opacity-50"></div>
                           </label>
                         </div>
                       ))}
@@ -914,7 +1017,23 @@ export const HRContent: React.FC<HRContentProps> = ({ activeTab, onTabChange }) 
                         <Badge className="bg-green-100 text-green-700">Active</Badge>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm">
-                        <Button variant="outline" size="sm" onClick={() => handleViewEmployee(emp)}>View</Button>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => openQuickNudge(emp)}
+                            className="px-2"
+                            title="Nudge employee"
+                          >
+                            <span className="relative inline-flex">
+                              <Bell className="w-4 h-4" />
+                              {isSentRecentlyFor(emp.id) && (
+                                <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-green-500 ring-2 ring-white" />
+                              )}
+                            </span>
+                          </Button>
+                          <Button variant="outline" size="sm" onClick={() => handleViewEmployee(emp)}>View</Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -952,7 +1071,7 @@ export const HRContent: React.FC<HRContentProps> = ({ activeTab, onTabChange }) 
                       onChange={() => toggleBenefit(benefit.id)}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-purple-300 dark:peer-focus:ring-purple-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
                   </label>
                 </div>
 
@@ -964,7 +1083,7 @@ export const HRContent: React.FC<HRContentProps> = ({ activeTab, onTabChange }) 
                     </div>
                     <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
                       <div
-                        className="bg-gradient-to-r from-blue-500 to-purple-500 h-2 rounded-full"
+                        className="bg-gradient-to-r from-[hsl(var(--primary))] to-purple-700 h-2 rounded-full"
                         style={{ width: `${benefit.utilizationRate}%` }}
                       />
                     </div>
@@ -1016,6 +1135,68 @@ export const HRContent: React.FC<HRContentProps> = ({ activeTab, onTabChange }) 
                 </div>
               </div>
             </div>
+          </Card>
+
+          {/* Nudge (Top of employee page) */}
+          <Card className="p-4 sm:p-6 border border-purple-200 bg-gradient-to-br from-purple-50 to-fuchsia-50">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center shadow-sm">
+                  <Bell className="w-5 h-5 text-white" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-base font-semibold text-gray-900">Nudge {selectedEmployee.name.split(' ')[0]}</p>
+                  <p className="text-xs text-gray-600">Send a targeted reminder with a quick call-to-action</p>
+                </div>
+              </div>
+
+              {isSentRecentlyFor(selectedEmployee.id) && (
+                <Badge className="bg-green-100 text-green-700 border-green-200 w-fit flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Sent
+                </Badge>
+              )}
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="md:col-span-1">
+                <label className="text-xs font-medium text-gray-700">Nudge type</label>
+                <select
+                  value={nudgeType}
+                  onChange={(e) => setNudgeType(e.target.value as HRNudgeType)}
+                  className="mt-1 w-full text-sm border border-gray-300 rounded-md px-3 py-2 bg-white text-gray-900"
+                >
+                  {nudgeOptions.map((o) => (
+                    <option key={o.type} value={o.type}>{o.title}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="md:col-span-2">
+                <label className="text-xs font-medium text-gray-700">Message (optional)</label>
+                <Input
+                  value={nudgeNote}
+                  onChange={(e) => setNudgeNote(e.target.value)}
+                  placeholder="Leave blank to use the default message"
+                  className="mt-1"
+                />
+              </div>
+            </div>
+
+            <div className="mt-3 flex flex-col sm:flex-row gap-2 sm:items-center sm:justify-end">
+              <Button variant="outline" onClick={() => { setNudgeNote(''); setNudgeType('salary-account'); }}>
+                Reset
+              </Button>
+              <Button
+                onClick={() => handleSendNudge(selectedEmployee)}
+                disabled={isSentRecentlyFor(selectedEmployee.id)}
+              >
+                {isSentRecentlyFor(selectedEmployee.id) ? 'Sent' : 'Send nudge'}
+              </Button>
+            </div>
+
+            {isSentRecentlyFor(selectedEmployee.id) && (
+              <p className="mt-3 text-xs text-green-700">Nudge sent. The employee will see it on their dashboard.</p>
+            )}
           </Card>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
@@ -1154,10 +1335,97 @@ export const HRContent: React.FC<HRContentProps> = ({ activeTab, onTabChange }) 
 
               {/* Action Buttons */}
               <div className="space-y-3">
-                <Button className="w-full">Send Message</Button>
                 <Button variant="outline" className="w-full">Download Report</Button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Quick Nudge Modal (from employee list) */}
+      {quickNudgeOpen && quickNudgeEmployee && (
+        <div className="fixed inset-0 z-50">
+          <div
+            className="absolute inset-0 bg-black/40"
+            onClick={() => { setQuickNudgeOpen(false); setQuickNudgeEmployee(null); }}
+          />
+          <div className="absolute inset-0 flex items-center justify-center p-4">
+            <Card className="w-full max-w-lg p-5 shadow-xl">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center">
+                    <Bell className="w-5 h-5 text-white" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-base font-semibold text-gray-900">Nudge {String(quickNudgeEmployee.name || '').split(' ')[0]}</p>
+                    <p className="text-xs text-gray-600 truncate">{quickNudgeEmployee.id} • {quickNudgeEmployee.department}</p>
+                  </div>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => { setQuickNudgeOpen(false); setQuickNudgeEmployee(null); }}
+                >
+                  Close
+                </Button>
+              </div>
+
+              <div className="mt-4 space-y-3">
+                <div>
+                  <label className="text-xs font-medium text-gray-700">Nudge type</label>
+                  <select
+                    value={nudgeType}
+                    onChange={(e) => setNudgeType(e.target.value as HRNudgeType)}
+                    className="mt-1 w-full text-sm border border-gray-300 rounded-md px-3 py-2 bg-white text-gray-900"
+                    disabled={isSentRecentlyFor(quickNudgeEmployee.id)}
+                  >
+                    {nudgeOptions.map((o) => (
+                      <option key={o.type} value={o.type}>{o.title}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-medium text-gray-700">Message (optional)</label>
+                  <Input
+                    value={nudgeNote}
+                    onChange={(e) => setNudgeNote(e.target.value)}
+                    placeholder="Leave blank to use the default message"
+                    className="mt-1"
+                    disabled={isSentRecentlyFor(quickNudgeEmployee.id)}
+                  />
+                </div>
+              </div>
+
+              <div className="mt-4 flex items-center justify-end gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => { setNudgeNote(''); }}
+                  disabled={isSentRecentlyFor(quickNudgeEmployee.id)}
+                >
+                  Clear message
+                </Button>
+                <Button
+                  onClick={() => {
+                    handleSendNudge(quickNudgeEmployee);
+                  }}
+                  disabled={isSentRecentlyFor(quickNudgeEmployee.id)}
+                >
+                  {isSentRecentlyFor(quickNudgeEmployee.id) ? 'Sent' : 'Send nudge'}
+                </Button>
+              </div>
+
+              {isSentRecentlyFor(quickNudgeEmployee.id) ? (
+                <div className="mt-3 flex items-center gap-2 text-xs text-green-700">
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Nudge sent. The employee will see it on their dashboard.</span>
+                </div>
+              ) : (
+                <p className="mt-3 text-xs text-gray-500">
+                  The employee will see this on their dashboard.
+                </p>
+              )}
+            </Card>
           </div>
         </div>
       )}

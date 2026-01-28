@@ -107,7 +107,7 @@ export const AIAgentSidebar: React.FC<AIAgentSidebarProps> = ({ userName, salary
     {
       Icon: Shield,
       question: 'Review my insurance coverage',
-      shortLabel: 'Insurance Checkup',
+      shortLabel: 'Insurance',
       agenticResponse: {
         thinking: [
           '🩺 Reviewing health coverage needs...',

@@ -1,4 +1,5 @@
 import React from "react";
+import wiproLogo from "@/assets/wipro_new_logo.svg";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -144,20 +145,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {portalName}
         </p>
         {/* Platform Brand */}
-        <div className="flex items-center space-x-3 group cursor-pointer">
-          <div className="relative">
-            {/* Logo with gradient and animation */}
-            <div className="w-9 h-9 bg-gradient-to-br from-[hsl(var(--primary))] via-blue-600 to-indigo-600 rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg shadow-primary/20 transition-all duration-300 group-hover:shadow-primary/30 group-hover:scale-105">
-              <svg className="w-5 h-5 text-white transition-transform duration-300 group-hover:rotate-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-              </svg>
-            </div>
-            {/* Animated ring on hover */}
-            <div className="absolute inset-0 rounded-xl border-2 border-primary/0 group-hover:border-primary/20 transition-all duration-300 group-hover:scale-110"></div>
+        <div className="flex items-center gap-3">
+          <div className="flex-shrink-0 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 px-2 py-1">
+            <img src={wiproLogo} alt="Wipro" className="h-6 w-auto" />
           </div>
           <div className="flex-1 min-w-0">
-            <h1 className="text-xs font-bold bg-gradient-to-r from-gray-900 to-gray-700 dark:from-white dark:to-gray-300 bg-clip-text text-transparent leading-tight transition-all duration-300">Employee Connect Pro</h1>
-            <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate mt-0.5 transition-colors duration-200 group-hover:text-gray-600 dark:group-hover:text-gray-300">{user.company}</p>
+            <h1 className="text-xs font-bold text-gray-900 dark:text-white leading-tight">
+              Wipro Corporate Pro
+            </h1>
+            <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate mt-0.5">
+              {user.company}
+            </p>
           </div>
         </div>
       </div>
@@ -232,7 +230,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <DropdownMenuTrigger asChild>
             <button className="group w-full flex items-center space-x-3 px-4 py-2.5 hover:bg-gradient-to-r hover:from-gray-100/50 hover:to-transparent dark:hover:from-gray-700/50 rounded-xl transition-all duration-200 relative overflow-hidden">
               <div className="relative z-10">
-                <div className="w-9 h-9 bg-gradient-to-br from-[hsl(var(--primary))] to-blue-700 rounded-full flex items-center justify-center text-white font-semibold text-sm flex-shrink-0 shadow-lg shadow-primary/20 transition-all duration-200 group-hover:scale-110 group-hover:shadow-primary/30">
+                <div className="w-9 h-9 bg-gradient-to-br from-[hsl(var(--primary))] to-purple-800 rounded-full flex items-center justify-center text-white font-semibold text-sm flex-shrink-0 shadow-lg shadow-primary/20 transition-all duration-200 group-hover:scale-110 group-hover:shadow-primary/30">
                   {user.name.split(' ').map(n => n[0]).join('')}
                 </div>
                 {/* Status indicator */}

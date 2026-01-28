@@ -1,4 +1,4 @@
-# SalaryBazaar – Employee Connect Pro (ECP)
+# Wipro Corporate Pro
 
 A corporate-branded, unified digital hub where employees can access **salary accounts**, **mutual funds**, **NPS**, and **insurance** seamlessly within their work ecosystem.
 

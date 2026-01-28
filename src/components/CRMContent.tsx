@@ -136,7 +136,7 @@ export const CRMContent: React.FC<CRMContentProps> = ({ activeTab, onTabChange }
     criteria: string[];
     benefits: string[];
   }>>([
-    { id: 'R1', name: 'Platinum Credit Card', type: 'Credit Card', tier: 'Platinum', icon: '💳', gradient: 'from-purple-500 to-blue-600', eligible: 234, approvalRate: 89, 
+    { id: 'R1', name: 'Platinum Credit Card', type: 'Credit Card', tier: 'Platinum', icon: '💳', gradient: 'from-purple-600 to-violet-600', eligible: 234, approvalRate: 89, 
       criteria: ['Salary ≥ ₹8L', 'Credit Score ≥ 750', 'Tenure ≥ 2 years'], 
       benefits: ['5% cashback', 'Lounge access', 'Zero forex'] },
     { id: 'R2', name: 'Gold Credit Card', type: 'Credit Card', tier: 'Gold', icon: '🌟', gradient: 'from-yellow-500 to-orange-500', eligible: 567, approvalRate: 92,
@@ -145,7 +145,7 @@ export const CRMContent: React.FC<CRMContentProps> = ({ activeTab, onTabChange }
     { id: 'R3', name: 'Personal Loan', type: 'Loan', tier: 'Standard', icon: '💰', gradient: 'from-green-500 to-emerald-600', eligible: 892, approvalRate: 87,
       criteria: ['Salary ≥ ₹3L', 'Credit Score ≥ 650', 'Tenure ≥ 6 months'],
       benefits: ['Up to 20x salary', '10.5%-14% interest', '12-60 months tenure'] },
-    { id: 'R4', name: 'Home Loan', type: 'Loan', tier: 'Premium', icon: '🏠', gradient: 'from-blue-500 to-cyan-500', eligible: 156, approvalRate: 78,
+    { id: 'R4', name: 'Home Loan', type: 'Loan', tier: 'Premium', icon: '🏠', gradient: 'from-indigo-600 to-cyan-600', eligible: 156, approvalRate: 78,
       criteria: ['Salary ≥ ₹10L', 'Credit Score ≥ 750', 'Tenure ≥ 2 years', 'Age ≤ 55'],
       benefits: ['Up to ₹2Cr', '8.5% interest', 'Zero processing fee'] },
   ]);
@@ -305,7 +305,7 @@ export const CRMContent: React.FC<CRMContentProps> = ({ activeTab, onTabChange }
       {activeTab === 'corporates' && (
         <div className="space-y-6">
           {/* Header Section */}
-          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-gray-800 dark:to-gray-800/50 border border-gray-200 dark:border-gray-700 p-6">
+          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-purple-50 to-fuchsia-50 dark:from-gray-800 dark:to-gray-800/50 border border-gray-200 dark:border-gray-700 p-6">
             <div className="relative z-10">
               <div className="mb-6 flex items-center justify-between gap-4">
                 <div>
@@ -545,7 +545,7 @@ export const CRMContent: React.FC<CRMContentProps> = ({ activeTab, onTabChange }
                       <tr key={corp.id} className="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex items-center">
-                            <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg flex items-center justify-center text-white font-bold text-sm mr-3">
+                            <div className="w-10 h-10 bg-gradient-to-br from-purple-600 to-violet-700 rounded-lg flex items-center justify-center text-white font-bold text-sm mr-3">
                               {corp.name.substring(0, 2).toUpperCase()}
                             </div>
                             <div>
@@ -1264,7 +1264,7 @@ export const CRMContent: React.FC<CRMContentProps> = ({ activeTab, onTabChange }
 
           <Card className="p-6">
             <div className="flex items-start space-x-4">
-              <div className="w-12 h-12 bg-gradient-to-br from-purple-600 to-blue-700 rounded-xl flex items-center justify-center flex-shrink-0">
+              <div className="w-12 h-12 bg-gradient-to-br from-purple-700 to-violet-800 rounded-xl flex items-center justify-center flex-shrink-0">
                 <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
                 </svg>
@@ -1332,7 +1332,7 @@ export const CRMContent: React.FC<CRMContentProps> = ({ activeTab, onTabChange }
 
               <div className="grid grid-cols-3 gap-4 mb-6">
                 {analyticsResult.metrics.map((metric: any, idx: number) => (
-                  <div key={idx} className="bg-gradient-to-br from-blue-50 to-purple-50 dark:from-gray-900 dark:to-gray-800 rounded-xl p-4 text-center">
+                  <div key={idx} className="bg-gradient-to-br from-purple-50 to-fuchsia-50 dark:from-gray-900 dark:to-gray-800 rounded-xl p-4 text-center">
                     <p className="text-sm text-gray-600 dark:text-gray-400 mb-1">{metric.label}</p>
                     <p className="text-3xl font-bold text-gray-900 dark:text-white">{metric.value}</p>
                     {metric.percentage !== undefined && (

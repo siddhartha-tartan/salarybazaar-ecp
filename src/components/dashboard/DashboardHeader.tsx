@@ -38,7 +38,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                 </svg>
               </div>
               <div>
-                <h1 className="text-lg font-bold text-gray-900 dark:text-white">Employee Connect Pro</h1>
+                <h1 className="text-lg font-bold text-gray-900 dark:text-white">Wipro Corporate Pro</h1>
                 <p className="text-xs text-gray-500 dark:text-gray-400">{user.company}</p>
               </div>
             </div>
