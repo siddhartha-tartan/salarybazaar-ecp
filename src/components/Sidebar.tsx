@@ -131,6 +131,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </svg>
         ),
       },
+      {
+        id: "nps",
+        label: "NPS",
+        icon: (
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M4 19h16M6 16l3-4 3 2 5-7 1 1M17 7h2v2"
+            />
+          </svg>
+        ),
+      },
     ];
   };
 

@@ -61,6 +61,108 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
     dob: "12/04/1991"
   };
 
+  type NpsPranMode = 'new' | 'existing';
+  type NpsPolicy = {
+    minEmployeeContribution: number;
+    maxEmployeeContribution: number;
+    employerContributionRate: number;
+    employerContributionCapMonthly: number;
+  };
+
+  const NPS_PROFILE_KEY = 'sb_nps_profile_v1';
+  const NPS_POLICY_KEY = 'sb_nps_hr_policy_v1';
+  const defaultNpsPolicy: NpsPolicy = {
+    minEmployeeContribution: 1000,
+    maxEmployeeContribution: 12000,
+    employerContributionRate: 4,
+    employerContributionCapMonthly: 6000,
+  };
+
+  const readNpsJson = <T,>(key: string, fallback: T): T => {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? ({ ...fallback, ...JSON.parse(raw) } as T) : fallback;
+    } catch {
+      return fallback;
+    }
+  };
+
+  const formatINR = (amount: number) =>
+    amount.toLocaleString('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      maximumFractionDigits: 0,
+    });
+
+  const calculateAge = (dob: string) => {
+    const [day, month, year] = dob.split('/').map(Number);
+    const today = new Date();
+    let age = today.getFullYear() - year;
+    const monthOffset = today.getMonth() + 1 - month;
+    if (monthOffset < 0 || (monthOffset === 0 && today.getDate() < day)) age -= 1;
+    return age;
+  };
+
+  const npsPolicy = readNpsJson(NPS_POLICY_KEY, defaultNpsPolicy);
+  const employeeAge = calculateAge(userData.dob);
+  const recommendedNpsContribution = Math.min(
+    npsPolicy.maxEmployeeContribution,
+    Math.max(
+      npsPolicy.minEmployeeContribution,
+      Math.round(((userData.salary * (employeeAge < 40 ? 0.06 : 0.08)) / 12) / 500) * 500,
+    ),
+  );
+  const lowerNpsContribution = Math.max(npsPolicy.minEmployeeContribution, recommendedNpsContribution - 2000);
+  const higherNpsContribution = Math.min(npsPolicy.maxEmployeeContribution, recommendedNpsContribution + 2000);
+  const defaultEmployerContribution = Math.min(
+    npsPolicy.employerContributionCapMonthly,
+    Math.round((userData.salary * (npsPolicy.employerContributionRate / 100)) / 12 / 100) * 100,
+  );
+  const [selectedNpsContribution, setSelectedNpsContribution] = useState(recommendedNpsContribution);
+  const [selectedNpsPranMode, setSelectedNpsPranMode] = useState<NpsPranMode>('new');
+  const [npsPranNumber, setNpsPranNumber] = useState('PRAN 1102 XXXX 7841');
+  const npsNominee = {
+    name: 'Riya Mehta',
+    relation: 'Spouse',
+    share: '100%',
+  };
+
+  const persistNpsProfile = (pranSource: string, pranValue: string, contributionAmount: number) => {
+    const employerContribution = Math.min(
+      npsPolicy.employerContributionCapMonthly,
+      Math.round((userData.salary * (npsPolicy.employerContributionRate / 100)) / 12 / 100) * 100,
+    );
+
+    localStorage.setItem(
+      NPS_PROFILE_KEY,
+      JSON.stringify({
+        invitationStatus: 'Accepted',
+        enrollmentStatus: 'Active',
+        ekycStatus: 'Completed',
+        profileVerificationStatus: 'Completed',
+        pranSource,
+        pran: pranValue,
+        nominee: npsNominee,
+        recommendedContribution: recommendedNpsContribution,
+        contributionAmount,
+        employerContributionAmount: employerContribution,
+        employerLimit: npsPolicy.maxEmployeeContribution,
+        currentBalance: 624000,
+        goalTarget: 2500000,
+        monthlyGoal: contributionAmount + employerContribution,
+        retirementCorpusProjection: 3820000,
+        lastContributionDate: '28 Feb 2026',
+        savingsGoalName: 'Retirement corpus',
+        transactions: [
+          { id: 'txn-1', date: '28 Feb 2026', type: 'Employee payroll contribution', amount: contributionAmount, status: 'Credited' },
+          { id: 'txn-2', date: '28 Feb 2026', type: 'Employer contribution', amount: employerContribution, status: 'Credited' },
+          { id: 'txn-3', date: '31 Jan 2026', type: 'Employee payroll contribution', amount: contributionAmount, status: 'Credited' },
+          { id: 'txn-4', date: '31 Jan 2026', type: 'Employer contribution', amount: employerContribution, status: 'Credited' }
+        ],
+      }),
+    );
+  };
+
   const journeyTemplates: JourneyTemplate[] = [
     {
       id: 'bank-account',
@@ -1107,84 +1209,215 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
   const handleNPSJourney = async () => {
     setActiveJourney('nps');
     setJourneySteps([
-      { label: 'Verify Details', status: 'in-progress' },
-      { label: 'Choose Allocation', status: 'pending' },
-      { label: 'Setup Contribution', status: 'pending' },
-      { label: 'PRAN Generated', status: 'pending' }
+      { label: 'Accept Invitation', status: 'in-progress' },
+      { label: 'e-KYC & Profile', status: 'pending' },
+      { label: 'PRAN Setup', status: 'pending' },
+      { label: 'Add Nominee', status: 'pending' },
+      { label: 'Contribution Setup', status: 'pending' },
+      { label: 'Enrollment Complete', status: 'pending' }
     ]);
     setCurrentStepStartedAt(Date.now());
+    setSelectedNpsContribution(recommendedNpsContribution);
+    setSelectedNpsPranMode('new');
+    setNpsPranNumber('PRAN 1102 XXXX 7841');
 
     setMessages(prev => [...prev, {
       type: 'agent',
-      text: "Let’s enroll you into NPS (Tier I). I’ll help you pick an allocation and enable payroll contribution.",
+      text: "Your employer has invited you to join the NPS program. I can help you complete e-KYC, set up or link your PRAN, add a nominee, and start payroll contributions.",
       timestamp: Date.now()
     }]);
 
     setIsThinking(true);
     await addThinkingSteps([
-      '🧾 Validating profile details...',
-      '🎛️ Preparing allocation options...',
-      '✅ Ready to set up NPS'
+      'Checking employer NPS policy and contribution limits...',
+      'Reviewing your age and salary to recommend a monthly contribution...',
+      'Invitation ready for acceptance.'
     ]);
     setMessages(prev => prev.filter(m => m.type !== 'thinking'));
     setIsThinking(false);
-
-    setJourneySteps(prev => prev.map((s, i) => i === 0 ? ({ ...s, status: 'completed' }) : i === 1 ? ({ ...s, status: 'in-progress' }) : s));
 
     setMessages(prev => [...prev, {
       type: 'info-card',
       data: {
         icon: '🧾',
-        title: 'Choose NPS Allocation',
-        subtitle: 'Auto allocation recommended for most users',
+        title: 'NPS Program Invitation',
+        subtitle: 'Tier I retirement account with payroll-based monthly contributions',
         items: [
-          { label: 'Auto', value: 'Age-based allocation (recommended)' },
-          { label: 'Active', value: 'You choose equity/debt mix' }
+          { label: 'Age', value: `${employeeAge} years` },
+          { label: 'Recommended contribution', value: `${formatINR(recommendedNpsContribution)}/month` },
+          { label: 'Employer policy', value: `${npsPolicy.employerContributionRate}% contribution support up to ${formatINR(npsPolicy.employerContributionCapMonthly)}/month` },
+          { label: 'Employee limit', value: `${formatINR(npsPolicy.minEmployeeContribution)} - ${formatINR(npsPolicy.maxEmployeeContribution)}/month` }
         ]
       },
       actions: [
-        { label: 'Use Auto Allocation', action: 'confirm-nps-auto', variant: 'primary' }
+        { label: 'Accept invitation', action: 'accept-nps-invite', variant: 'primary' }
       ],
       timestamp: Date.now()
     }]);
   };
 
-  const handleConfirmNPSAuto = async () => {
-    setMessages(prev => [...prev, { type: 'user', text: 'Use Auto Allocation ✓', timestamp: Date.now() }]);
+  const handleAcceptNPSInvitation = async () => {
+    setMessages(prev => [...prev, { type: 'user', text: 'Accept invitation ✓', timestamp: Date.now() }]);
+    setJourneySteps(prev => prev.map((s, i) => i === 0 ? ({ ...s, status: 'completed' }) : i === 1 ? ({ ...s, status: 'in-progress' }) : s));
+
+    setMessages(prev => [...prev, {
+      type: 'confirmation',
+      data: {
+        title: 'Complete e-KYC and profile verification',
+        fields: [
+          { label: 'Mobile', value: userData.phone, verified: true },
+          { label: 'PAN', value: userData.pan, verified: true },
+          { label: 'Aadhaar', value: userData.aadhaar, verified: true },
+          { label: 'Date of Birth', value: userData.dob, verified: true },
+          { label: 'Employment', value: userData.company, verified: true },
+          { label: 'Annual Salary', value: `₹${(userData.salary / 100000).toFixed(1)}L`, verified: true },
+        ],
+        action: 'confirm-nps-ekyc'
+      },
+      timestamp: Date.now()
+    }]);
+  };
+
+  const handleConfirmNPSEKYC = async () => {
+    setMessages(prev => [...prev, { type: 'user', text: 'Complete e-KYC ✓', timestamp: Date.now() }]);
     setJourneySteps(prev => prev.map((s, i) => i === 1 ? ({ ...s, status: 'completed' }) : i === 2 ? ({ ...s, status: 'in-progress' }) : s));
 
     setMessages(prev => [...prev, {
+      type: 'info-card',
+      data: {
+        icon: '🧾',
+        title: 'Generate a new PRAN or link an existing PRAN',
+        subtitle: 'Choose how you want to activate your NPS account',
+        items: [
+          { label: 'Generate new PRAN', value: 'Fresh Tier I account for payroll contributions' },
+          { label: 'Link existing PRAN', value: 'Use your current PRAN and continue contributions here' }
+        ]
+      },
+      actions: [
+        { label: 'Generate new PRAN', action: 'generate-new-pran', variant: 'primary' },
+        { label: 'Link existing PRAN', action: 'link-existing-pran', variant: 'secondary' }
+      ],
+      timestamp: Date.now()
+    }]);
+  };
+
+  const handleSelectNpsPran = async (mode: NpsPranMode) => {
+    const pranValue = mode === 'new' ? 'PRAN 1102 XXXX 7841' : 'PRAN 4908 XXXX 2214';
+    setSelectedNpsPranMode(mode);
+    setNpsPranNumber(pranValue);
+    setMessages(prev => [...prev, {
+      type: 'user',
+      text: mode === 'new' ? 'Generate new PRAN ✓' : 'Link existing PRAN ✓',
+      timestamp: Date.now()
+    }]);
+
+    setIsThinking(true);
+    await addThinkingSteps(
+      mode === 'new'
+        ? ['Creating NPS Tier I account...', 'Generating PRAN...', 'PRAN ready for activation.']
+        : ['Validating existing PRAN...', 'Linking PRAN to employer payroll...', 'PRAN linked successfully.']
+    );
+    setMessages(prev => prev.filter(m => m.type !== 'thinking'));
+    setIsThinking(false);
+
+    setJourneySteps(prev => prev.map((s, i) => i === 2 ? ({ ...s, status: 'completed' }) : i === 3 ? ({ ...s, status: 'in-progress' }) : s));
+
+    setMessages(prev => [...prev, {
       type: 'interactive',
-      text: 'Set monthly contribution',
-      data: { fields: [{ label: 'Payroll contribution', value: '₹3,000/month', verified: true }] },
+      text: 'Add nominee details',
+      data: {
+        fields: [
+          { label: 'Nominee name', value: npsNominee.name, verified: true },
+          { label: 'Relationship', value: npsNominee.relation, verified: true },
+          { label: 'Share', value: npsNominee.share, verified: true },
+          { label: 'PRAN', value: pranValue, verified: true }
+        ],
+      },
+      actions: [{ label: 'Confirm nominee', action: 'confirm-nps-nominee', variant: 'primary' }],
+      timestamp: Date.now()
+    }]);
+  };
+
+  const handleConfirmNPSNominee = async () => {
+    setMessages(prev => [...prev, { type: 'user', text: 'Confirm nominee ✓', timestamp: Date.now() }]);
+    setJourneySteps(prev => prev.map((s, i) => i === 3 ? ({ ...s, status: 'completed' }) : i === 4 ? ({ ...s, status: 'in-progress' }) : s));
+
+    setMessages(prev => [...prev, {
+      type: 'info-card',
+      data: {
+        icon: '🧾',
+        title: 'Contribution recommendation and employer limits',
+        subtitle: 'You can choose or modify your monthly contribution within the employer policy.',
+        items: [
+          { label: 'Recommended for you', value: `${formatINR(recommendedNpsContribution)}/month` },
+          { label: 'Allowed range', value: `${formatINR(npsPolicy.minEmployeeContribution)} - ${formatINR(npsPolicy.maxEmployeeContribution)}/month` },
+          { label: 'Employer contribution', value: `${npsPolicy.employerContributionRate}% support up to ${formatINR(npsPolicy.employerContributionCapMonthly)}/month` }
+        ]
+      },
+      actions: [
+        { label: `Choose ${formatINR(lowerNpsContribution)}/month`, action: 'select-nps-contribution-lower', variant: 'secondary' },
+        { label: `Choose ${formatINR(recommendedNpsContribution)}/month`, action: 'select-nps-contribution-recommended', variant: 'primary' },
+        { label: `Choose ${formatINR(higherNpsContribution)}/month`, action: 'select-nps-contribution-higher', variant: 'secondary' }
+      ],
+      timestamp: Date.now()
+    }]);
+  };
+
+  const handleSelectNPSContribution = async (amount: number) => {
+    setSelectedNpsContribution(amount);
+    const employerContribution = Math.min(
+      npsPolicy.employerContributionCapMonthly,
+      Math.round((userData.salary * (npsPolicy.employerContributionRate / 100)) / 12 / 100) * 100,
+    );
+
+    setMessages(prev => [...prev, {
+      type: 'user',
+      text: `Choose ${formatINR(amount)}/month ✓`,
+      timestamp: Date.now()
+    }]);
+
+    setMessages(prev => [...prev, {
+      type: 'interactive',
+      text: 'Confirm payroll contribution',
+      data: {
+        fields: [
+          { label: 'Employee contribution', value: `${formatINR(amount)}/month`, verified: true },
+          { label: 'Employer contribution', value: `${formatINR(employerContribution)}/month`, verified: true },
+          { label: 'Contribution mode', value: 'Payroll deduction', verified: true },
+          { label: 'PRAN mode', value: selectedNpsPranMode === 'new' ? 'New PRAN generated' : 'Existing PRAN linked', verified: true }
+        ]
+      },
       actions: [{ label: 'Confirm contribution', action: 'confirm-nps-contribution', variant: 'primary' }],
       timestamp: Date.now()
     }]);
   };
 
   const handleConfirmNPSContribution = async () => {
+    const pranSource = selectedNpsPranMode === 'new' ? 'New PRAN generated' : 'Existing PRAN linked';
+    const employerContribution = Math.min(
+      npsPolicy.employerContributionCapMonthly,
+      Math.round((userData.salary * (npsPolicy.employerContributionRate / 100)) / 12 / 100) * 100,
+    );
+
     setMessages(prev => [...prev, { type: 'user', text: 'Confirm contribution ✓', timestamp: Date.now() }]);
-    // Immediate feedback (avoid “nothing happens” perception)
     setIsThinking(true);
-    setMessages(prev => {
-      const filtered = prev.filter(m => m.type !== 'thinking');
-      return [...filtered, { type: 'thinking', steps: ['🏛️ Creating NPS Tier I account...'], timestamp: Date.now() }];
-    });
-    await new Promise(resolve => setTimeout(resolve, 500));
-    setMessages(prev => {
-      const filtered = prev.filter(m => m.type !== 'thinking');
-      return [...filtered, { type: 'thinking', steps: ['🏛️ Creating NPS Tier I account...', '🧾 Generating PRAN...'], timestamp: Date.now() }];
-    });
-    await new Promise(resolve => setTimeout(resolve, 500));
-    setMessages(prev => {
-      const filtered = prev.filter(m => m.type !== 'thinking');
-      return [...filtered, { type: 'thinking', steps: ['🏛️ Creating NPS Tier I account...', '🧾 Generating PRAN...', '✅ Enrollment completed'], timestamp: Date.now() }];
-    });
-    await new Promise(resolve => setTimeout(resolve, 500));
+    await addThinkingSteps([
+      'Activating payroll deduction for your NPS contribution...',
+      'Registering nominee and contribution instructions...',
+      'Enrollment completed successfully.'
+    ]);
     setMessages(prev => prev.filter(m => m.type !== 'thinking'));
     setIsThinking(false);
 
-    setJourneySteps(prev => prev.map((s, i) => i === 2 ? ({ ...s, status: 'completed' }) : i === 3 ? ({ ...s, status: 'completed' }) : s));
+    setJourneySteps(prev =>
+      prev.map((s, i) =>
+        i === 4 || i === 5
+          ? ({ ...s, status: 'completed' })
+          : s
+      )
+    );
+
+    persistNpsProfile(pranSource, npsPranNumber, selectedNpsContribution);
 
     setMessages(prev => [...prev, {
       type: 'success',
@@ -1192,19 +1425,59 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
         title: 'NPS Enrolled Successfully',
         applicationNumber: 'NPS' + Date.now().toString().slice(-8),
         details: [
-          'Tier: Tier I',
-          'Contribution: ₹3,000/month (payroll)',
-          'Status: Active'
+          `PRAN: ${npsPranNumber}`,
+          `Contribution: ${formatINR(selectedNpsContribution)}/month`,
+          `Employer contribution: ${formatINR(employerContribution)}/month`
         ],
         nextSteps: [
-          'Download PRAN acknowledgement',
-          'Review allocation annually',
-          'Add nominee for NPS'
+          'Track NPS balance and transactions in My Orders',
+          'Review or modify contribution within employer limits',
+          'Download PRAN acknowledgement and keep nominee updated'
         ]
       },
       timestamp: Date.now()
     }]);
     setActiveJourney(null);
+  };
+
+  const handleNpsAction = (action: string) => {
+    if (action === 'accept-nps-invite') {
+      handleAcceptNPSInvitation();
+      return true;
+    }
+    if (action === 'confirm-nps-ekyc') {
+      handleConfirmNPSEKYC();
+      return true;
+    }
+    if (action === 'generate-new-pran') {
+      handleSelectNpsPran('new');
+      return true;
+    }
+    if (action === 'link-existing-pran') {
+      handleSelectNpsPran('existing');
+      return true;
+    }
+    if (action === 'confirm-nps-nominee') {
+      handleConfirmNPSNominee();
+      return true;
+    }
+    if (action === 'select-nps-contribution-lower') {
+      handleSelectNPSContribution(lowerNpsContribution);
+      return true;
+    }
+    if (action === 'select-nps-contribution-recommended') {
+      handleSelectNPSContribution(recommendedNpsContribution);
+      return true;
+    }
+    if (action === 'select-nps-contribution-higher') {
+      handleSelectNPSContribution(higherNpsContribution);
+      return true;
+    }
+    if (action === 'confirm-nps-contribution') {
+      handleConfirmNPSContribution();
+      return true;
+    }
+    return false;
   };
 
   const handleCreditCardJourney = async () => {
@@ -2715,13 +2988,12 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
                                       <Button 
                                         key={i}
                                         onClick={() => {
+                                          if (handleNpsAction(action.action)) return;
                                           if (action.action === 'verify-mobile-otp') handleVerifyMobileOTP();
                                           else if (action.action === 'verify-pan') handleVerifyPan();
                                           else if (action.action === 'verify-pan-aadhaar') handleVerifyPanAadhaar();
                                           else if (action.action === 'verify-aadhaar-otp') handleVerifyAadhaarOTP();
                                           else if (action.action === 'confirm-preferences') handleConfirmPreferences();
-                                          else if (action.action === 'confirm-nps-auto') handleConfirmNPSAuto();
-                                          else if (action.action === 'confirm-nps-contribution') handleConfirmNPSContribution();
                                           else if (action.action === 'select-topup-10l') handleSelectTopUpPlan('₹10L');
                                           else if (action.action === 'select-topup-20l') handleSelectTopUpPlan('₹20L');
                                           else if (action.action === 'confirm-topup-purchase') handleConfirmTopUpPurchase();
@@ -2824,6 +3096,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
                                       <Button 
                                         key={i}
                                         onClick={() => {
+                                          if (handleNpsAction(action.action)) return;
                                           if (action.action === 'verify-mobile-otp') handleVerifyMobileOTP();
                                           else if (action.action === 'verify-aadhaar-otp') handleVerifyAadhaarOTP();
                                           else if (action.action === 'schedule-vkyc-slot1') handleScheduleVKYC('schedule-vkyc-slot1');
@@ -2840,8 +3113,6 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
                                           else if (action.action === 'start-nps') handleNPSJourney();
                                           else if (action.action === 'start-insurance') handleInsuranceJourney();
                                           else if (action.action === 'start-topup-insurance') handleTopUpInsuranceJourney();
-                                          else if (action.action === 'confirm-nps-auto') handleConfirmNPSAuto();
-                                          else if (action.action === 'confirm-nps-contribution') handleConfirmNPSContribution();
                                           else if (action.action === 'select-topup-10l') handleSelectTopUpPlan('₹10L');
                                           else if (action.action === 'select-topup-20l') handleSelectTopUpPlan('₹20L');
                                           else if (action.action === 'confirm-topup-purchase') handleConfirmTopUpPurchase();
@@ -2904,6 +3175,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
                                 <div className="p-3 bg-gray-50 dark:bg-gray-800 border-t">
                                   <Button 
                                     onClick={() => {
+                                      if (handleNpsAction(msg.data.action)) return;
                                       if (msg.data.action === 'confirm-health') {
                                         handleConfirmHealth();
                                       } else if (msg.data.action === 'confirm-card-details') {
@@ -2922,10 +3194,6 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
                                         handleVerifyPanAadhaar();
                                       } else if (msg.data.action === 'verify-aadhaar-otp') {
                                         handleVerifyAadhaarOTP();
-                                      } else if (msg.data.action === 'confirm-nps-auto') {
-                                        handleConfirmNPSAuto();
-                                      } else if (msg.data.action === 'confirm-nps-contribution') {
-                                        handleConfirmNPSContribution();
                                       } else if (msg.data.action === 'confirm-preferences') {
                                         handleConfirmPreferences();
                                       }

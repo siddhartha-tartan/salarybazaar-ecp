@@ -8,7 +8,7 @@ import { Button } from "./components/ui/button";
 import { Card } from "./components/ui/card";
 
 type EmployeePage = "login" | "dashboard" | "orders" | "agent";
-type HRPage = "login" | "overview" | "employees" | "benefits" | "onboard";
+type HRPage = "login" | "overview" | "employees" | "benefits" | "nps" | "onboard";
 
 function normalizePathname(pathname: string) {
   // Remove trailing slash except root

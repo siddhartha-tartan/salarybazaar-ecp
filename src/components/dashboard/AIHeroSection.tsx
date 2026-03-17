@@ -14,28 +14,32 @@ export const AIHeroSection: React.FC<AIHeroSectionProps> = ({ userName, onOpenCh
       label: 'Open Salary Account', 
       description: 'Corporate onboarding in minutes',
       gradient: 'from-blue-500 to-indigo-600',
-      navigateToAgent: true
+      navigateToAgent: true,
+      autostartKey: 'bank-account'
     },
     { 
       icon: LineChart, 
       label: 'Start Mutual Fund SIP', 
       description: 'Curated funds for your goal',
       gradient: 'from-purple-500 to-pink-500',
-      navigateToAgent: false
+      navigateToAgent: true,
+      autostartKey: 'mutual-funds'
     },
     { 
       icon: Wallet, 
       label: 'Enroll in NPS', 
       description: 'Retirement + tax benefits',
       gradient: 'from-orange-500 to-red-500',
-      navigateToAgent: false
+      navigateToAgent: true,
+      autostartKey: 'nps'
     },
     { 
       icon: Shield, 
       label: 'Insurance', 
       description: 'Life + health coverage review',
       gradient: 'from-green-500 to-emerald-600',
-      navigateToAgent: false
+      navigateToAgent: true,
+      autostartKey: 'insurance'
     },
   ];
 
@@ -67,7 +71,16 @@ export const AIHeroSection: React.FC<AIHeroSectionProps> = ({ userName, onOpenCh
             return (
               <button
                 key={idx}
-                onClick={() => action.navigateToAgent ? onNavigate?.('agent') : onOpenChat()}
+                onClick={() => {
+                  if (action.navigateToAgent) {
+                    if (action.autostartKey) {
+                      localStorage.setItem('sb_finagent_autostart', action.autostartKey);
+                    }
+                    onNavigate?.('agent');
+                    return;
+                  }
+                  onOpenChat();
+                }}
                 className={`group relative border rounded-xl p-4 text-left transition-all hover:scale-105 shadow-sm hover:shadow-md backdrop-blur ${
                   idx === 0
                     ? 'bg-gradient-to-br from-blue-500/25 via-white/10 to-indigo-500/20 hover:from-blue-500/30 hover:to-indigo-500/25 border-white/20 ring-1 ring-blue-400/30 shadow-[0_0_0_1px_rgba(99,102,241,0.22)]'

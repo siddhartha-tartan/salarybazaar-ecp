@@ -6,8 +6,8 @@ import { CorporateOnboardAgent } from "./CorporateOnboardAgent";
 
 interface HRProps {
   onLogout: () => void;
-  page?: "login" | "overview" | "employees" | "benefits" | "onboard";
-  onNavigate?: (page: "login" | "overview" | "employees" | "benefits" | "onboard") => void;
+  page?: "login" | "overview" | "employees" | "benefits" | "nps" | "onboard";
+  onNavigate?: (page: "login" | "overview" | "employees" | "benefits" | "nps" | "onboard") => void;
 }
 
 export const HR: React.FC<HRProps> = ({ onLogout, page = "overview", onNavigate }) => {
