@@ -8,9 +8,10 @@ export type HRLoginMode = "existing" | "new";
 
 interface HRLoginProps {
   onLogin: (mode: HRLoginMode) => void;
+  onSwitchToEmployee?: () => void;
 }
 
-export const HRLogin: React.FC<HRLoginProps> = ({ onLogin }) => {
+export const HRLogin: React.FC<HRLoginProps> = ({ onLogin, onSwitchToEmployee }) => {
   const [mode, setMode] = useState<HRLoginMode>("existing");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -155,6 +156,15 @@ export const HRLogin: React.FC<HRLoginProps> = ({ onLogin }) => {
                 </div>
                 <h2 className="text-3xl font-bold text-gray-900 dark:text-white">Sign in</h2>
                 <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">Choose HR type and continue.</p>
+                {onSwitchToEmployee && (
+                  <button
+                    type="button"
+                    onClick={onSwitchToEmployee}
+                    className="mt-3 text-xs font-medium text-primary hover:text-primary/80"
+                  >
+                    Switch to employee login
+                  </button>
+                )}
               </div>
 
               {/* HR type */}

@@ -4,6 +4,19 @@ import { PageTransition } from "./PageTransition";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  NPS_PROVIDER_CONFIG_KEY,
+  SALARY_ACCOUNT_PROFILE_KEY,
+  SALARY_PROVIDER_CONFIG_KEY,
+  defaultNpsProviderConfig,
+  defaultSalaryProviderConfig,
+  getEnabledProviders,
+  getProviderById,
+  npsProviderCatalog,
+  readProviderConfig,
+  readStoredValue,
+  salaryProviderCatalog,
+} from "@/lib/provider-config";
 
 interface OrdersProps {
   onLogout: () => void;
@@ -24,6 +37,8 @@ type NPSProfile = {
   profileVerificationStatus: "Completed" | "Pending";
   pranSource: "New PRAN generated" | "Existing PRAN linked";
   pran: string;
+  selectedProviderId: string;
+  providerName: string;
   nominee: {
     name: string;
     relation: string;
@@ -48,6 +63,17 @@ type NPSProfile = {
   }>;
 };
 
+type SalaryAccountProfile = {
+  providerId: string;
+  providerName: string;
+  accountNumber: string;
+  ifsc: string;
+  branch: string;
+  upiId: string;
+  status: "Active";
+  activatedDate: string;
+};
+
 const NPS_PROFILE_KEY = "sb_nps_profile_v1";
 const NPS_POLICY_KEY = "sb_nps_hr_policy_v1";
 
@@ -65,16 +91,10 @@ const defaultNpsPolicy: NPSPolicy = {
   employerContributionCapMonthly: 6000,
 };
 
-const readStoredValue = <T,>(key: string, fallback: T): T => {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? ({ ...fallback, ...JSON.parse(raw) } as T) : fallback;
-  } catch {
-    return fallback;
-  }
-};
-
 const buildDefaultNpsProfile = (policy: NPSPolicy): NPSProfile => {
+  const providerConfig = readProviderConfig(NPS_PROVIDER_CONFIG_KEY, npsProviderCatalog, defaultNpsProviderConfig);
+  const provider =
+    getProviderById(getEnabledProviders(npsProviderCatalog, providerConfig), providerConfig.defaultId) || npsProviderCatalog[0];
   const annualSalary = 1450000;
   const age = 34;
   const recommendedContribution = Math.min(
@@ -93,6 +113,8 @@ const buildDefaultNpsProfile = (policy: NPSPolicy): NPSProfile => {
     profileVerificationStatus: "Completed",
     pranSource: "New PRAN generated",
     pran: "PRAN 1102 XXXX 7841",
+    selectedProviderId: provider.id,
+    providerName: provider.name,
     nominee: {
       name: "Riya Mehta",
       relation: "Spouse",
@@ -117,12 +139,36 @@ const buildDefaultNpsProfile = (policy: NPSPolicy): NPSProfile => {
   };
 };
 
+const buildDefaultSalaryProfile = (): SalaryAccountProfile => {
+  const providerConfig = readProviderConfig(SALARY_PROVIDER_CONFIG_KEY, salaryProviderCatalog, defaultSalaryProviderConfig);
+  const provider =
+    getProviderById(getEnabledProviders(salaryProviderCatalog, providerConfig), providerConfig.defaultId) || salaryProviderCatalog[0];
+
+  return {
+    providerId: provider.id,
+    providerName: provider.name,
+    accountNumber: "50100XXXXXXX",
+    ifsc: provider.ifsc,
+    branch: provider.branch,
+    upiId: `aarav.mehta@${provider.upiHandle}`,
+    status: "Active",
+    activatedDate: "12 Aug 2024",
+  };
+};
+
 export const Orders: React.FC<OrdersProps> = ({ onLogout, onNavigate }) => {
   const [activeTab, setActiveTab] = useState<"active" | "applications">("active");
   const [npsPolicy] = useState<NPSPolicy>(() => readStoredValue(NPS_POLICY_KEY, defaultNpsPolicy));
+  const [salaryProfile, setSalaryProfile] = useState<SalaryAccountProfile>(() =>
+    readStoredValue(SALARY_ACCOUNT_PROFILE_KEY, buildDefaultSalaryProfile()),
+  );
   const [npsProfile, setNpsProfile] = useState<NPSProfile>(() =>
     readStoredValue(NPS_PROFILE_KEY, buildDefaultNpsProfile(readStoredValue(NPS_POLICY_KEY, defaultNpsPolicy))),
   );
+
+  useEffect(() => {
+    localStorage.setItem(SALARY_ACCOUNT_PROFILE_KEY, JSON.stringify(salaryProfile));
+  }, [salaryProfile]);
 
   useEffect(() => {
     localStorage.setItem(NPS_PROFILE_KEY, JSON.stringify(npsProfile));
@@ -161,14 +207,14 @@ export const Orders: React.FC<OrdersProps> = ({ onLogout, onNavigate }) => {
     {
       id: 1,
       type: "Salary Account",
-      name: "Corporate Salary Account",
+      name: `${salaryProfile.providerName} Salary Account`,
       icon: "🏦",
-      activatedDate: "12 Aug 2024",
+      activatedDate: salaryProfile.activatedDate,
       details: [
-        { label: "Account Number", value: "50100XXXXXXX" },
-        { label: "IFSC", value: "SBZR0000001" },
-        { label: "Status", value: "Active" },
-        { label: "UPI", value: "aarav.mehta@sbzr" },
+        { label: "Provider", value: salaryProfile.providerName },
+        { label: "Account Number", value: salaryProfile.accountNumber },
+        { label: "IFSC", value: salaryProfile.ifsc },
+        { label: "UPI", value: salaryProfile.upiId },
       ],
       actions: ["View Details", "Download Welcome Kit", "Update Nominee"],
     },
@@ -221,6 +267,7 @@ export const Orders: React.FC<OrdersProps> = ({ onLogout, onNavigate }) => {
       icon: "🧾",
       activatedDate: "15 Sep 2024",
       details: [
+        { label: "Provider", value: npsProfile.providerName },
         { label: "PRAN", value: npsProfile.pran },
         { label: "Contribution", value: `${formatCurrency(npsProfile.contributionAmount)}/month` },
         { label: "Mode", value: "Payroll" },
@@ -234,7 +281,7 @@ export const Orders: React.FC<OrdersProps> = ({ onLogout, onNavigate }) => {
     {
       id: 1,
       type: "Salary Account",
-      name: "Salary Account Conversion Request",
+      name: `${salaryProfile.providerName} Salary Account Conversion Request`,
       icon: "🏦",
       appliedDate: "15 Sep 2024",
       status: "Under Review",
@@ -328,10 +375,14 @@ export const Orders: React.FC<OrdersProps> = ({ onLogout, onNavigate }) => {
                     <h2 className="text-2xl font-bold text-gray-900">NPS Program Workspace</h2>
                     <p className="text-sm text-gray-600 mt-2">
                       You have accepted the employer invite, completed e-KYC and profile verification, and your
-                      retirement account is now active with payroll contributions.
+                      retirement account is now active with payroll contributions through {npsProfile.providerName}.
                     </p>
 
                     <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-5">
+                      <div className="rounded-xl bg-white p-4 border border-orange-100">
+                        <p className="text-xs text-gray-500 mb-1">NPS provider</p>
+                        <p className="text-sm font-semibold text-gray-900">{npsProfile.providerName}</p>
+                      </div>
                       <div className="rounded-xl bg-white p-4 border border-orange-100">
                         <p className="text-xs text-gray-500 mb-1">e-KYC and profile</p>
                         <p className="text-sm font-semibold text-gray-900">{npsProfile.ekycStatus} / {npsProfile.profileVerificationStatus}</p>

@@ -135,7 +135,7 @@ export function App() {
       return null;
     }
     if (page === "login") {
-      return <Login onLogin={employeeLogin} />;
+      return <Login onLogin={employeeLogin} onSwitchToHR={() => navigate("/hr/login")} />;
     }
     if (page === "orders") {
       return <Orders onLogout={employeeLogout} onNavigate={(p) => navigate(`/employee/${p}`)} />;
@@ -154,6 +154,7 @@ export function App() {
         page={page}
         onNavigate={(p) => navigate(`/hr/${p}`)}
         onLogout={() => navigate("/hr/login")}
+        onSwitchToEmployeeLogin={() => navigate("/employee/login")}
       />
     );
   }

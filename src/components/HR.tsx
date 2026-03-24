@@ -8,9 +8,10 @@ interface HRProps {
   onLogout: () => void;
   page?: "login" | "overview" | "employees" | "benefits" | "nps" | "onboard";
   onNavigate?: (page: "login" | "overview" | "employees" | "benefits" | "nps" | "onboard") => void;
+  onSwitchToEmployeeLogin?: () => void;
 }
 
-export const HR: React.FC<HRProps> = ({ onLogout, page = "overview", onNavigate }) => {
+export const HR: React.FC<HRProps> = ({ onLogout, page = "overview", onNavigate, onSwitchToEmployeeLogin }) => {
   const [activeTab, setActiveTab] = useState<string>(page === "login" ? "overview" : page);
   const [isAuthenticated, setIsAuthenticated] = useState(() => localStorage.getItem("hr_isAuthenticated") === "true");
   const [hrMode, setHrMode] = useState<HRLoginMode>(() => (localStorage.getItem("hr_mode") as HRLoginMode) || "existing");
@@ -42,7 +43,7 @@ export const HR: React.FC<HRProps> = ({ onLogout, page = "overview", onNavigate 
   }, [page]);
 
   if (!isAuthenticated || page === "login") {
-    return <HRLogin onLogin={handleLogin} />;
+    return <HRLogin onLogin={handleLogin} onSwitchToEmployee={onSwitchToEmployeeLogin} />;
   }
 
   // Gate: new corporate HR only sees onboarding until completion
@@ -69,7 +70,12 @@ export const HR: React.FC<HRProps> = ({ onLogout, page = "overview", onNavigate 
   }
 
   return (
-    <AppLayout portal="hr" onLogout={handleLogout} currentPage={activeTab} onNavigate={(tab: string) => onNavigate?.(tab as any)}>
+    <AppLayout
+      portal="hr"
+      onLogout={handleLogout}
+      currentPage={activeTab === "nps" ? "benefits" : activeTab}
+      onNavigate={(tab: string) => onNavigate?.(tab as any)}
+    >
       <HRContent activeTab={activeTab} onTabChange={(t) => onNavigate?.(t as any)} />
     </AppLayout>
   );

@@ -6,6 +6,18 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { AppLayout } from "./AppLayout";
 import { PageTransition } from "./PageTransition";
+import {
+  NPS_PROVIDER_CONFIG_KEY,
+  SALARY_ACCOUNT_PROFILE_KEY,
+  SALARY_PROVIDER_CONFIG_KEY,
+  defaultNpsProviderConfig,
+  defaultSalaryProviderConfig,
+  getEnabledProviders,
+  getProviderById,
+  npsProviderCatalog,
+  readProviderConfig,
+  salaryProviderCatalog,
+} from "@/lib/provider-config";
 import { Bot, Send, IdCard, Shield, ShieldPlus, Fingerprint, Calendar, User, MapPin, Phone, Mail, Building2, Video, Info, Percent, Receipt, Zap, Timer, Bell, CreditCard, Banknote, Check, LineChart, Wallet } from "lucide-react";
 
 interface AgentProps {
@@ -69,6 +81,17 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
     employerContributionCapMonthly: number;
   };
 
+  type SalaryAccountProfile = {
+    providerId: string;
+    providerName: string;
+    accountNumber: string;
+    ifsc: string;
+    branch: string;
+    upiId: string;
+    status: 'Active';
+    activatedDate: string;
+  };
+
   const NPS_PROFILE_KEY = 'sb_nps_profile_v1';
   const NPS_POLICY_KEY = 'sb_nps_hr_policy_v1';
   const defaultNpsPolicy: NpsPolicy = {
@@ -104,6 +127,14 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
   };
 
   const npsPolicy = readNpsJson(NPS_POLICY_KEY, defaultNpsPolicy);
+  const salaryProviderConfig = readProviderConfig(SALARY_PROVIDER_CONFIG_KEY, salaryProviderCatalog, defaultSalaryProviderConfig);
+  const enabledSalaryProviders = getEnabledProviders(salaryProviderCatalog, salaryProviderConfig);
+  const defaultSalaryProvider =
+    getProviderById(enabledSalaryProviders, salaryProviderConfig.defaultId) || enabledSalaryProviders[0] || salaryProviderCatalog[0];
+  const npsProviderConfig = readProviderConfig(NPS_PROVIDER_CONFIG_KEY, npsProviderCatalog, defaultNpsProviderConfig);
+  const enabledNpsProviders = getEnabledProviders(npsProviderCatalog, npsProviderConfig);
+  const defaultNpsProvider =
+    getProviderById(enabledNpsProviders, npsProviderConfig.defaultId) || enabledNpsProviders[0] || npsProviderCatalog[0];
   const employeeAge = calculateAge(userData.dob);
   const recommendedNpsContribution = Math.min(
     npsPolicy.maxEmployeeContribution,
@@ -121,10 +152,44 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
   const [selectedNpsContribution, setSelectedNpsContribution] = useState(recommendedNpsContribution);
   const [selectedNpsPranMode, setSelectedNpsPranMode] = useState<NpsPranMode>('new');
   const [npsPranNumber, setNpsPranNumber] = useState('PRAN 1102 XXXX 7841');
+  const [selectedSalaryProviderId, setSelectedSalaryProviderId] = useState(() => {
+    const storedProfile = readNpsJson<Partial<SalaryAccountProfile>>(SALARY_ACCOUNT_PROFILE_KEY, {});
+    return storedProfile.providerId || defaultSalaryProvider.id;
+  });
+  const [selectedNpsProviderId, setSelectedNpsProviderId] = useState(() => {
+    const storedProfile = readNpsJson<{ selectedProviderId?: string }>(NPS_PROFILE_KEY, {});
+    return storedProfile.selectedProviderId || defaultNpsProvider.id;
+  });
+  const selectedSalaryProvider =
+    getProviderById(enabledSalaryProviders, selectedSalaryProviderId) ||
+    getProviderById(salaryProviderCatalog, selectedSalaryProviderId) ||
+    defaultSalaryProvider;
+  const selectedNpsProvider =
+    getProviderById(enabledNpsProviders, selectedNpsProviderId) ||
+    getProviderById(npsProviderCatalog, selectedNpsProviderId) ||
+    defaultNpsProvider;
   const npsNominee = {
     name: 'Riya Mehta',
     relation: 'Spouse',
     share: '100%',
+  };
+
+  const persistSalaryAccountProfile = (accountNumber: string) => {
+    const upiAlias = userData.name.toLowerCase().replace(/\s+/g, '.');
+
+    localStorage.setItem(
+      SALARY_ACCOUNT_PROFILE_KEY,
+      JSON.stringify({
+        providerId: selectedSalaryProvider.id,
+        providerName: selectedSalaryProvider.name,
+        accountNumber,
+        ifsc: selectedSalaryProvider.ifsc,
+        branch: selectedSalaryProvider.branch,
+        upiId: `${upiAlias}@${selectedSalaryProvider.upiHandle}`,
+        status: 'Active',
+        activatedDate: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+      } satisfies SalaryAccountProfile),
+    );
   };
 
   const persistNpsProfile = (pranSource: string, pranValue: string, contributionAmount: number) => {
@@ -142,6 +207,8 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
         profileVerificationStatus: 'Completed',
         pranSource,
         pran: pranValue,
+        selectedProviderId: selectedNpsProvider.id,
+        providerName: selectedNpsProvider.name,
         nominee: npsNominee,
         recommendedContribution: recommendedNpsContribution,
         contributionAmount,
@@ -1210,6 +1277,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
     setActiveJourney('nps');
     setJourneySteps([
       { label: 'Accept Invitation', status: 'in-progress' },
+      { label: 'Choose Provider', status: 'pending' },
       { label: 'e-KYC & Profile', status: 'pending' },
       { label: 'PRAN Setup', status: 'pending' },
       { label: 'Add Nominee', status: 'pending' },
@@ -1220,6 +1288,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
     setSelectedNpsContribution(recommendedNpsContribution);
     setSelectedNpsPranMode('new');
     setNpsPranNumber('PRAN 1102 XXXX 7841');
+    setSelectedNpsProviderId(defaultNpsProvider.id);
 
     setMessages(prev => [...prev, {
       type: 'agent',
@@ -1246,7 +1315,8 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
           { label: 'Age', value: `${employeeAge} years` },
           { label: 'Recommended contribution', value: `${formatINR(recommendedNpsContribution)}/month` },
           { label: 'Employer policy', value: `${npsPolicy.employerContributionRate}% contribution support up to ${formatINR(npsPolicy.employerContributionCapMonthly)}/month` },
-          { label: 'Employee limit', value: `${formatINR(npsPolicy.minEmployeeContribution)} - ${formatINR(npsPolicy.maxEmployeeContribution)}/month` }
+          { label: 'Employee limit', value: `${formatINR(npsPolicy.minEmployeeContribution)} - ${formatINR(npsPolicy.maxEmployeeContribution)}/month` },
+          { label: 'Providers available', value: `${enabledNpsProviders.length} employer-approved options` }
         ]
       },
       actions: [
@@ -1261,10 +1331,58 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
     setJourneySteps(prev => prev.map((s, i) => i === 0 ? ({ ...s, status: 'completed' }) : i === 1 ? ({ ...s, status: 'in-progress' }) : s));
 
     setMessages(prev => [...prev, {
+      type: 'journey-step',
+      data: {
+        title: 'Choose your NPS provider',
+        highlight: `${enabledNpsProviders.length} approved NPS option${enabledNpsProviders.length === 1 ? '' : 's'}`,
+        providerType: 'nps',
+        providerOptions: enabledNpsProviders.map((provider) => ({
+          id: provider.id,
+          name: provider.name,
+          subtitle: provider.selectionLabel,
+          description: provider.description,
+          badges: [
+            provider.model,
+            provider.id === npsProviderConfig.defaultId ? 'Default' : 'Employer approved',
+          ],
+          facts: [{ label: 'Best for', value: provider.highlight }],
+          benefits: provider.highlights.slice(0, 2),
+        })),
+        action: 'select-nps-provider',
+      },
+      timestamp: Date.now()
+    }]);
+  };
+
+  const handleSelectNpsProvider = async (providerId: string) => {
+    const provider =
+      getProviderById(enabledNpsProviders, providerId) ||
+      getProviderById(npsProviderCatalog, providerId) ||
+      defaultNpsProvider;
+
+    setSelectedNpsProviderId(provider.id);
+    setMessages(prev => [...prev, { type: 'user', text: `Choose ${provider.name} ✓`, timestamp: Date.now() }]);
+    setJourneySteps(prev => prev.map((s, i) => i === 1 ? ({ ...s, status: 'completed' }) : i === 2 ? ({ ...s, status: 'in-progress' }) : s));
+
+    setMessages(prev => [...prev, {
+      type: 'interactive',
+      text: 'Selected NPS provider',
+      data: {
+        fields: [
+          { label: 'Provider', value: provider.name, verified: true },
+          { label: 'Model', value: provider.model, verified: true },
+          { label: 'Why this stands out', value: provider.highlight, verified: true },
+        ],
+      },
+      timestamp: Date.now()
+    }]);
+
+    setMessages(prev => [...prev, {
       type: 'confirmation',
       data: {
         title: 'Complete e-KYC and profile verification',
         fields: [
+          { label: 'NPS provider', value: provider.name, verified: true },
           { label: 'Mobile', value: userData.phone, verified: true },
           { label: 'PAN', value: userData.pan, verified: true },
           { label: 'Aadhaar', value: userData.aadhaar, verified: true },
@@ -1280,7 +1398,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
 
   const handleConfirmNPSEKYC = async () => {
     setMessages(prev => [...prev, { type: 'user', text: 'Complete e-KYC ✓', timestamp: Date.now() }]);
-    setJourneySteps(prev => prev.map((s, i) => i === 1 ? ({ ...s, status: 'completed' }) : i === 2 ? ({ ...s, status: 'in-progress' }) : s));
+    setJourneySteps(prev => prev.map((s, i) => i === 2 ? ({ ...s, status: 'completed' }) : i === 3 ? ({ ...s, status: 'in-progress' }) : s));
 
     setMessages(prev => [...prev, {
       type: 'info-card',
@@ -1320,7 +1438,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
     setMessages(prev => prev.filter(m => m.type !== 'thinking'));
     setIsThinking(false);
 
-    setJourneySteps(prev => prev.map((s, i) => i === 2 ? ({ ...s, status: 'completed' }) : i === 3 ? ({ ...s, status: 'in-progress' }) : s));
+    setJourneySteps(prev => prev.map((s, i) => i === 3 ? ({ ...s, status: 'completed' }) : i === 4 ? ({ ...s, status: 'in-progress' }) : s));
 
     setMessages(prev => [...prev, {
       type: 'interactive',
@@ -1340,7 +1458,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
 
   const handleConfirmNPSNominee = async () => {
     setMessages(prev => [...prev, { type: 'user', text: 'Confirm nominee ✓', timestamp: Date.now() }]);
-    setJourneySteps(prev => prev.map((s, i) => i === 3 ? ({ ...s, status: 'completed' }) : i === 4 ? ({ ...s, status: 'in-progress' }) : s));
+    setJourneySteps(prev => prev.map((s, i) => i === 4 ? ({ ...s, status: 'completed' }) : i === 5 ? ({ ...s, status: 'in-progress' }) : s));
 
     setMessages(prev => [...prev, {
       type: 'info-card',
@@ -1381,6 +1499,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
       text: 'Confirm payroll contribution',
       data: {
         fields: [
+          { label: 'Provider', value: selectedNpsProvider.name, verified: true },
           { label: 'Employee contribution', value: `${formatINR(amount)}/month`, verified: true },
           { label: 'Employer contribution', value: `${formatINR(employerContribution)}/month`, verified: true },
           { label: 'Contribution mode', value: 'Payroll deduction', verified: true },
@@ -1411,7 +1530,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
 
     setJourneySteps(prev =>
       prev.map((s, i) =>
-        i === 4 || i === 5
+        i === 5 || i === 6
           ? ({ ...s, status: 'completed' })
           : s
       )
@@ -1425,6 +1544,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
         title: 'NPS Enrolled Successfully',
         applicationNumber: 'NPS' + Date.now().toString().slice(-8),
         details: [
+          `Provider: ${selectedNpsProvider.name}`,
           `PRAN: ${npsPranNumber}`,
           `Contribution: ${formatINR(selectedNpsContribution)}/month`,
           `Employer contribution: ${formatINR(employerContribution)}/month`
@@ -1441,6 +1561,10 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
   };
 
   const handleNpsAction = (action: string) => {
+    if (action.startsWith('choose-nps-provider-')) {
+      handleSelectNpsProvider(action.replace('choose-nps-provider-', ''));
+      return true;
+    }
     if (action === 'accept-nps-invite') {
       handleAcceptNPSInvitation();
       return true;
@@ -1475,6 +1599,14 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
     }
     if (action === 'confirm-nps-contribution') {
       handleConfirmNPSContribution();
+      return true;
+    }
+    return false;
+  };
+
+  const handleProviderAction = (action: string) => {
+    if (action.startsWith('choose-salary-provider-')) {
+      handleSelectSalaryProvider(action.replace('choose-salary-provider-', ''));
       return true;
     }
     return false;
@@ -1604,6 +1736,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
   const handleBankAccountJourney = async () => {
     setActiveJourney('bank-account');
     setJourneySteps([
+      { label: 'Choose Bank', status: 'in-progress' },
       { label: 'Mobile Verification', status: 'pending' },
       { label: 'PAN Verification', status: 'pending' },
       { label: 'Aadhaar eKYC', status: 'pending' },
@@ -1611,13 +1744,89 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
       { label: 'Account Setup', status: 'pending' },
       { label: 'Account Activation', status: 'pending' }
     ]);
+    setSelectedSalaryProviderId(defaultSalaryProvider.id);
+    setCurrentStepStartedAt(Date.now());
+
+    setMessages(prev => [...prev, {
+      type: 'agent',
+      text: 'Let’s first choose the bank you want to open your salary account with. Your employer controls which options are available.',
+      timestamp: Date.now()
+    }]);
+
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    setMessages(prev => [...prev, {
+      type: 'journey-step',
+      data: {
+        title: 'Choose your salary account provider',
+        highlight: `${enabledSalaryProviders.length} approved bank option${enabledSalaryProviders.length === 1 ? '' : 's'}`,
+        providerType: 'salary',
+        providerOptions: enabledSalaryProviders.map((provider) => ({
+          id: provider.id,
+          name: provider.name,
+          logoUrl: provider.logoUrl,
+          subtitle: provider.selectionLabel,
+          description: provider.description,
+          badges: [provider.id === salaryProviderConfig.defaultId ? 'Default' : 'Employer approved'],
+          facts: [{ label: 'Branch', value: provider.branch }],
+          benefits: provider.highlights.slice(0, 2),
+        })),
+        action: 'select-salary-provider',
+      },
+      timestamp: Date.now()
+    }]);
+  };
+
+  const handleSelectSalaryProvider = async (providerId: string) => {
+    const provider =
+      getProviderById(enabledSalaryProviders, providerId) ||
+      getProviderById(salaryProviderCatalog, providerId) ||
+      defaultSalaryProvider;
+    setSelectedSalaryProviderId(provider.id);
+
+    setMessages(prev => [...prev, {
+      type: 'user',
+      text: `Choose ${provider.name} ✓`,
+      timestamp: Date.now()
+    }]);
+
+    setJourneySteps(prev =>
+      prev.map((step, i) =>
+        i === 0 ? { ...step, status: 'completed' } : i === 1 ? { ...step, status: 'in-progress' } : step
+      )
+    );
+    triggerSuccessEffects();
+
+    await new Promise(resolve => setTimeout(resolve, 400));
+
+    setMessages(prev => [...prev, {
+      type: 'agent',
+      text: `${provider.name} selected. I’ll now verify your details and continue the account opening flow with this bank.`,
+      timestamp: Date.now()
+    }]);
+
+    setMessages(prev => [...prev, {
+      type: 'interactive',
+      text: 'Selected salary account provider',
+      data: {
+        fields: [
+          { label: 'Bank', value: provider.name, verified: true },
+          { label: 'Why this stands out', value: provider.highlight, verified: true },
+          { label: 'Branch', value: provider.branch, verified: true },
+          { label: 'IFSC', value: provider.ifsc, verified: true },
+        ],
+      },
+      timestamp: Date.now()
+    }]);
+
+    await new Promise(resolve => setTimeout(resolve, 400));
 
     // Step 1: Mobile Number Verification
-    setJourneySteps(prev => prev.map((step, i) => i === 0 ? {...step, status: 'in-progress'} : step));
     setCurrentStepStartedAt(Date.now());
     
     setIsThinking(true);
     await addThinkingSteps([
+      `Checking ${provider.shortName} salary account eligibility...`,
       '📱 Verifying mobile number...',
       '✅ Number linked to profile'
     ]);
@@ -1628,7 +1837,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
 
     setMessages(prev => [...prev, {
       type: 'agent',
-      text: `Verifying your mobile number ${userData.phone}. Sending code...`,
+      text: `Starting your ${provider.name} salary account journey. Verifying mobile number ${userData.phone}. Sending code...`,
       timestamp: Date.now()
     }]);
 
@@ -1661,7 +1870,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
     }]);
     setMobileOTP('');
 
-    setJourneySteps(prev => prev.map((step, i) => i === 0 ? {...step, status: 'completed'} : step));
+    setJourneySteps(prev => prev.map((step, i) => i === 1 ? {...step, status: 'completed'} : step));
     triggerSuccessEffects();
     
     await new Promise(resolve => setTimeout(resolve, 400));
@@ -1675,7 +1884,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
     await new Promise(resolve => setTimeout(resolve, 500));
 
     // Step 2: PAN Verification
-    setJourneySteps(prev => prev.map((step, i) => i === 1 ? ({ ...step, status: 'in-progress' }) : step));
+    setJourneySteps(prev => prev.map((step, i) => i === 2 ? ({ ...step, status: 'in-progress' }) : step));
     setCurrentStepStartedAt(Date.now());
 
     await new Promise(resolve => setTimeout(resolve, 300));
@@ -1708,10 +1917,10 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
     setIsThinking(false);
 
     // Complete PAN step
-    setJourneySteps(prev => prev.map((step, i) => i === 1 ? ({ ...step, status: 'completed' }) : step));
+    setJourneySteps(prev => prev.map((step, i) => i === 2 ? ({ ...step, status: 'completed' }) : step));
 
     // Start Aadhaar eKYC step
-    setJourneySteps(prev => prev.map((step, i) => i === 2 ? ({ ...step, status: 'in-progress' }) : step));
+    setJourneySteps(prev => prev.map((step, i) => i === 3 ? ({ ...step, status: 'in-progress' }) : step));
     setCurrentStepStartedAt(Date.now());
 
     setMessages(prev => [...prev, {
@@ -1809,7 +2018,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
     await new Promise(resolve => setTimeout(resolve, 1500));
     setMessages(prev => prev.filter(m => m.type !== 'thinking'));
     setIsThinking(false);
-    setJourneySteps(prev => prev.map((step, i) => i === 2 ? {...step, status: 'completed'} : step));
+    setJourneySteps(prev => prev.map((step, i) => i === 3 ? {...step, status: 'completed'} : step));
     triggerSuccessEffects();
 
     setMessages(prev => [...prev, {
@@ -1836,13 +2045,13 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
 
     await new Promise(resolve => setTimeout(resolve, 800));
 
-    // Step 3: Video KYC Scheduling
-    setJourneySteps(prev => prev.map((step, i) => i === 3 ? {...step, status: 'in-progress'} : step));
+    // Step 4: Video KYC Scheduling
+    setJourneySteps(prev => prev.map((step, i) => i === 4 ? {...step, status: 'in-progress'} : step));
     setCurrentStepStartedAt(Date.now());
 
     setMessages(prev => [...prev, {
       type: 'agent',
-      text: "Now, let's schedule your Video KYC to upgrade to a full-access account. This is a quick 5-7 minute video call.",
+      text: `Now, let's schedule your Video KYC for the ${selectedSalaryProvider.name} account. This is a quick 5-7 minute video call.`,
       timestamp: Date.now()
     }]);
 
@@ -1880,7 +2089,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
       timestamp: Date.now()
     }]);
 
-    setJourneySteps(prev => prev.map((step, i) => i === 3 ? {...step, status: 'completed'} : step));
+    setJourneySteps(prev => prev.map((step, i) => i === 4 ? {...step, status: 'completed'} : step));
     triggerSuccessEffects();
 
     await new Promise(resolve => setTimeout(resolve, 400));
@@ -1912,13 +2121,13 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
 
     await new Promise(resolve => setTimeout(resolve, 700));
 
-    // Step 4: Account Setup Summary
-    setJourneySteps(prev => prev.map((step, i) => i === 4 ? {...step, status: 'in-progress'} : step));
+    // Step 5: Account Setup Summary
+    setJourneySteps(prev => prev.map((step, i) => i === 5 ? {...step, status: 'in-progress'} : step));
     setCurrentStepStartedAt(Date.now());
 
     setMessages(prev => [...prev, {
       type: 'agent',
-      text: "Great! Let me show you a summary of your account details before we proceed:",
+      text: `Great! Let me show you a summary of your ${selectedSalaryProvider.name} account details before we proceed:`,
       timestamp: Date.now()
     }]);
 
@@ -1938,7 +2147,9 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
           { label: 'Mobile Number', value: userData.phone, icon: '📱' },
           { label: 'Email', value: userData.email, icon: '📧' },
           { label: 'Delivery Address', value: userData.address, icon: '📍' },
-          { label: 'Account Type', value: 'Savings Account', icon: '🏦' },
+          { label: 'Provider', value: selectedSalaryProvider.name, icon: '🏦' },
+          { label: 'Branch', value: selectedSalaryProvider.branch, icon: '📍' },
+          { label: 'Account Type', value: 'Salary Account', icon: '🏦' },
           { label: 'Video KYC', value: slotLabel, icon: '📹' }
         ]
       },
@@ -1956,18 +2167,18 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
       timestamp: Date.now()
     }]);
 
-    setJourneySteps(prev => prev.map((step, i) => i === 4 ? {...step, status: 'completed'} : step));
+    setJourneySteps(prev => prev.map((step, i) => i === 5 ? {...step, status: 'completed'} : step));
     triggerSuccessEffects();
 
     await new Promise(resolve => setTimeout(resolve, 400));
 
-    // Step 5: Account Activation
-    setJourneySteps(prev => prev.map((step, i) => i === 5 ? {...step, status: 'in-progress'} : step));
+    // Step 6: Account Activation
+    setJourneySteps(prev => prev.map((step, i) => i === 6 ? {...step, status: 'in-progress'} : step));
     setCurrentStepStartedAt(Date.now());
 
     setIsThinking(true);
     await addThinkingSteps([
-      '🏦 Creating your salary account...',
+      `🏦 Creating your ${selectedSalaryProvider.shortName} salary account...`,
       '💳 Generating virtual debit card...',
       '🔐 Setting up UPI...',
       '✉️ Preparing account details...',
@@ -1978,24 +2189,28 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
     setMessages(prev => prev.filter(m => m.type !== 'thinking'));
     setIsThinking(false);
 
-    setJourneySteps(prev => prev.map((step, i) => i === 5 ? {...step, status: 'completed'} : step));
+    setJourneySteps(prev => prev.map((step, i) => i === 6 ? {...step, status: 'completed'} : step));
     triggerSuccessEffects();
 
     const accountNumber = '50100' + Math.floor(Math.random() * 10000000).toString().padStart(7, '0');
     const virtualCardNumber = '4532' + Math.floor(Math.random() * 1000000000000).toString().padStart(12, '0');
+    const upiAlias = userData.name.toLowerCase().replace(/\s+/g, '.');
+    const upiId = `${upiAlias}@${selectedSalaryProvider.upiHandle}`;
+    persistSalaryAccountProfile(accountNumber);
     
     setMessages(prev => [...prev, {
       type: 'success',
       data: {
-        title: '🎉 Your Salary Account is Live!',
+        title: `🎉 Your ${selectedSalaryProvider.shortName} Salary Account is Live!`,
         accountNumber: accountNumber,
         details: [
+          `Provider: ${selectedSalaryProvider.name}`,
           `Account Number: ${accountNumber}`,
-          'IFSC Code: SBZR0000001',
-          'Branch: MG Road, Bangalore',
+          `IFSC Code: ${selectedSalaryProvider.ifsc}`,
+          `Branch: ${selectedSalaryProvider.branch}`,
           'Account Type: Salary Account',
           `Virtual Card: ${virtualCardNumber.slice(0, 4)} XXXX XXXX ${virtualCardNumber.slice(-4)}`,
-          'UPI ID: rahul@salarybazaar',
+          `UPI ID: ${upiId}`,
           'Min Balance: ₹0 (No MAB)'
         ],
         nextSteps: [
@@ -2023,9 +2238,10 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
       type: 'info-card',
       data: {
         icon: '💼',
-        title: 'Upgrade to Salary Account',
+        title: `Upgrade ${selectedSalaryProvider.shortName} to salary mode`,
         subtitle: 'Get premium benefits with zero balance requirement',
         items: [
+          { label: 'Selected bank', value: selectedSalaryProvider.name, icon: '🏦' },
           { label: 'Min Balance', value: '₹0 (No MAB)', icon: '💰' },
           { label: 'Free Transactions', value: 'Unlimited', icon: '🔄' },
           { label: 'Payroll Benefits', value: 'Salary credit & perks', icon: '⭐' },
@@ -2256,7 +2472,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
   const handleRequestSalaryAccount = async () => {
     setMessages(prev => [...prev, {
       type: 'user',
-      text: 'Request HR to make this salary account 💼',
+      text: `Request HR to make ${selectedSalaryProvider.shortName} my salary account 💼`,
       timestamp: Date.now()
     }]);
 
@@ -2279,6 +2495,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
         applicationNumber: 'SAL' + Date.now().toString().slice(-8),
         details: [
           `Request sent to: ${userData.company} HR`,
+          `Preferred bank: ${selectedSalaryProvider.name}`,
           'Status: Pending approval',
           'Expected time: 24-48 hours',
           'Notification: Via email & SMS'
@@ -2297,7 +2514,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
 
     setMessages(prev => [...prev, {
       type: 'agent',
-      text: "Great! I've sent the request to your HR department. Once approved, your account will be upgraded to a salary account with premium benefits including zero balance requirement and unlimited free transactions.",
+      text: `Great! I've sent your ${selectedSalaryProvider.name} salary account request to HR. Once approved, the account will be upgraded with premium benefits including zero balance requirement and unlimited free transactions.`,
       timestamp: Date.now()
     }]);
   };
@@ -2988,6 +3205,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
                                       <Button 
                                         key={i}
                                         onClick={() => {
+                                          if (handleProviderAction(action.action)) return;
                                           if (handleNpsAction(action.action)) return;
                                           if (action.action === 'verify-mobile-otp') handleVerifyMobileOTP();
                                           else if (action.action === 'verify-pan') handleVerifyPan();
@@ -3005,7 +3223,13 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
                                           else if (action.action === 'consent-pl-bureau-pull') handlePLConsentBureauPull();
                                           else if (action.action === 'confirm-pl-disbursal-account') handleConfirmPLDisbursalAccount();
                                         }}
-                                        variant={action.variant === 'ghost' ? 'outline' : 'secondary'}
+                                        variant={
+                                          action.variant === 'primary'
+                                            ? 'default'
+                                            : action.variant === 'ghost'
+                                              ? 'outline'
+                                              : 'secondary'
+                                        }
                                         className="flex-1 text-xs h-8"
                                       >
                                         {formatText(action.label)}
@@ -3024,7 +3248,9 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
                               <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-sm overflow-hidden">
                                 <div className="p-3">
                                   <div className="flex items-start space-x-2 mb-2">
-                                    {getHeaderIconByTitle(msg.data?.title)}
+                                    {typeof msg.data?.icon === 'string'
+                                      ? <span className="text-sm mt-0.5">{msg.data.icon}</span>
+                                      : getHeaderIconByTitle(msg.data?.title)}
                                     <div className="flex-1">
                                       <h4 className="font-semibold text-xs text-gray-900 dark:text-white">{msg.data?.title}</h4>
                                       {msg.data?.subtitle && (
@@ -3096,6 +3322,7 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
                                       <Button 
                                         key={i}
                                         onClick={() => {
+                                          if (handleProviderAction(action.action)) return;
                                           if (handleNpsAction(action.action)) return;
                                           if (action.action === 'verify-mobile-otp') handleVerifyMobileOTP();
                                           else if (action.action === 'verify-aadhaar-otp') handleVerifyAadhaarOTP();
@@ -3125,7 +3352,13 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
                                           else if (action.action === 'setup-pl-enach-account') handleSetupPLEnach('account');
                                           else if (action.action === 'setup-pl-enach-upi') handleSetupPLEnach('upi');
                                         }}
-                                        variant={action.variant === 'ghost' ? 'outline' : 'secondary'}
+                                        variant={
+                                          action.variant === 'primary'
+                                            ? 'default'
+                                            : action.variant === 'ghost'
+                                              ? 'outline'
+                                              : 'secondary'
+                                        }
                                         className="flex-1 text-xs h-8"
                                       >
                                         {formatText(action.label)}
@@ -3214,20 +3447,22 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
                           <div className="flex justify-start">
                             <div className="max-w-[85%] w-full">
                               <Card className="border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden rounded-lg">
-                                <div className="bg-primary p-4">
+                                <div className={`p-3 ${msg.data.providerOptions ? 'bg-gray-50 dark:bg-gray-800/70 border-b border-gray-200 dark:border-gray-700' : 'bg-primary'}`}>
                                   <div className="flex items-center space-x-2">
                                     {msg.data.cardOptions ? (
-                                      <CreditCard className="w-4 h-4 text-white" />
+                                      <CreditCard className={`w-4 h-4 ${msg.data.providerOptions ? 'text-gray-600 dark:text-gray-300' : 'text-white'}`} />
                                     ) : (
-                                      <Banknote className="w-4 h-4 text-white" />
+                                      <Banknote className={`w-4 h-4 ${msg.data.providerOptions ? 'text-gray-600 dark:text-gray-300' : 'text-white'}`} />
                                     )}
-                                    <h4 className="font-semibold text-sm text-white">{msg.data.title}</h4>
+                                    <h4 className={`font-semibold ${msg.data.providerOptions ? 'text-xs text-gray-800 dark:text-gray-100' : 'text-sm text-white'}`}>{msg.data.title}</h4>
                                   </div>
                                   {msg.data.highlight && (
-                                    <div className="text-2xl font-bold text-white mt-1">{msg.data.highlight}</div>
+                                    <div className={`${msg.data.providerOptions ? 'text-sm font-semibold text-gray-700 dark:text-gray-300' : 'text-2xl font-bold text-white'} mt-1`}>
+                                      {msg.data.highlight}
+                                    </div>
                                   )}
                                 </div>
-                                <div className="p-4">
+                                <div className="p-3">
                                   {msg.data.details && (
                                     <div className="grid grid-cols-2 gap-3 mb-4">
                                       {msg.data.details.map((detail: any, i: number) => (
@@ -3268,6 +3503,80 @@ export const Agent: React.FC<AgentProps> = ({ onLogout, onNavigate }) => {
                                           </div>
                                         </button>
                                       ))}
+                                    </div>
+                                  )}
+
+                                  {msg.data.providerOptions && (
+                                    <div className="space-y-3 mb-4">
+                                      <p className="text-xs font-semibold text-gray-600 dark:text-gray-400 mb-2">
+                                        Choose your {msg.data.providerType === 'nps' ? 'NPS provider' : 'bank'}:
+                                      </p>
+                                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                        {msg.data.providerOptions.slice(0, 4).map((provider: any, i: number) => {
+                                          const isSelected =
+                                            msg.data.providerType === 'nps'
+                                              ? selectedNpsProviderId === provider.id
+                                              : selectedSalaryProviderId === provider.id;
+
+                                          return (
+                                            <button
+                                              key={i}
+                                              onClick={() => {
+                                                if (msg.data.action === 'select-salary-provider') {
+                                                  handleSelectSalaryProvider(provider.id);
+                                                } else if (msg.data.action === 'select-nps-provider') {
+                                                  handleSelectNpsProvider(provider.id);
+                                                }
+                                              }}
+                                              className={`w-full text-left p-3 rounded-xl transition-all group ${
+                                                isSelected
+                                                  ? 'bg-blue-50 dark:bg-blue-950/30 border border-blue-400 shadow-sm'
+                                                  : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-sm'
+                                              }`}
+                                            >
+                                              <div className="flex items-start justify-between gap-3">
+                                                <div className="flex items-start gap-3 min-w-0">
+                                                  <div
+                                                    className={`h-9 w-9 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden ${
+                                                      msg.data.providerType === 'nps'
+                                                        ? 'bg-orange-500 text-white'
+                                                        : 'bg-white border border-gray-200'
+                                                    }`}
+                                                  >
+                                                    {msg.data.providerType === 'salary' && provider.logoUrl ? (
+                                                      <img
+                                                        src={provider.logoUrl}
+                                                        alt={`${provider.name} logo`}
+                                                        className="h-6 w-6 object-contain"
+                                                      />
+                                                    ) : msg.data.providerType === 'nps' ? (
+                                                      <Wallet className="w-4 h-4" />
+                                                    ) : (
+                                                      <Building2 className="w-4 h-4 text-blue-600" />
+                                                    )}
+                                                  </div>
+                                                  <div className="min-w-0">
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                      <h5 className="text-sm font-bold text-gray-900 dark:text-white truncate">{provider.name}</h5>
+                                                      {provider.badges?.slice(0, 1).map((badge: string, badgeIndex: number) => (
+                                                        <Badge key={badgeIndex} variant="secondary" className="text-[10px]">
+                                                          {badge}
+                                                        </Badge>
+                                                      ))}
+                                                    </div>
+                                                    <p className="text-[11px] font-medium text-gray-600 dark:text-gray-400 mt-1 truncate">
+                                                      {provider.subtitle}
+                                                    </p>
+                                                  </div>
+                                                </div>
+                                                <svg className="w-4 h-4 text-gray-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors flex-shrink-0 mt-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                                                </svg>
+                                              </div>
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
                                     </div>
                                   )}
 

@@ -4,9 +4,10 @@ import { Input } from "@/components/ui/input";
 
 interface LoginProps {
   onLogin: () => void;
+  onSwitchToHR?: () => void;
 }
 
-export const Login: React.FC<LoginProps> = ({ onLogin }) => {
+export const Login: React.FC<LoginProps> = ({ onLogin, onSwitchToHR }) => {
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
@@ -92,6 +93,15 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
                 <p className="text-muted-foreground mt-2">
                   Sign in to access your financial wellness dashboard
                 </p>
+                {onSwitchToHR && (
+                  <button
+                    type="button"
+                    onClick={onSwitchToHR}
+                    className="mt-3 text-xs font-medium text-primary hover:text-primary/80"
+                  >
+                    Switch to HR login
+                  </button>
+                )}
               </div>
 
               {/* Login Form */}

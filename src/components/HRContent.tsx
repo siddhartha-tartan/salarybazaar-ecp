@@ -4,7 +4,29 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { PageTransition } from "./PageTransition";
-import { TrendingUp, Users, CreditCard, Building2, BarChart3, RefreshCw, Bell, CheckCircle2 } from "lucide-react";
+import {
+  NPS_PROVIDER_CONFIG_KEY,
+  SALARY_PROVIDER_CONFIG_KEY,
+  defaultNpsProviderConfig,
+  defaultSalaryProviderConfig,
+  npsProviderCatalog,
+  readProviderConfig,
+  readStoredValue,
+  salaryProviderCatalog,
+} from "@/lib/provider-config";
+import {
+  TrendingUp,
+  Users,
+  CreditCard,
+  Building2,
+  BarChart3,
+  RefreshCw,
+  Bell,
+  CheckCircle2,
+  Wallet,
+  Shield,
+  Landmark,
+} from "lucide-react";
 
 interface HRContentProps {
   activeTab: string;
@@ -56,15 +78,6 @@ const formatCurrency = (amount: number) =>
     maximumFractionDigits: 0,
   });
 
-const readStoredValue = <T,>(key: string, fallback: T): T => {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? ({ ...fallback, ...JSON.parse(raw) } as T) : fallback;
-  } catch {
-    return fallback;
-  }
-};
-
 const computeRecommendedContribution = (salary: number, age: number, policy: NpsPolicy) => {
   const allocationRate = age < 35 ? 0.06 : age < 45 ? 0.08 : 0.1;
   return Math.min(
@@ -104,6 +117,12 @@ export const HRContent: React.FC<HRContentProps> = ({ activeTab, onTabChange }) 
     if (activeTab === 'employees') {
       setShowEmployeeDetail(false);
       setSelectedEmployee(null);
+    }
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (activeTab === 'nps') {
+      setBenefitsSection('retirement');
     }
   }, [activeTab]);
 
@@ -224,6 +243,12 @@ export const HRContent: React.FC<HRContentProps> = ({ activeTab, onTabChange }) 
 
   const [employees, setEmployees] = useState<any[]>(() => generateEmployees());
   const [npsPolicy, setNpsPolicy] = useState<NpsPolicy>(() => readStoredValue(NPS_POLICY_KEY, defaultNpsPolicy));
+  const [salaryProviderConfig, setSalaryProviderConfig] = useState(() =>
+    readProviderConfig(SALARY_PROVIDER_CONFIG_KEY, salaryProviderCatalog, defaultSalaryProviderConfig),
+  );
+  const [npsProviderConfig, setNpsProviderConfig] = useState(() =>
+    readProviderConfig(NPS_PROVIDER_CONFIG_KEY, npsProviderCatalog, defaultNpsProviderConfig),
+  );
   const [npsChallans, setNpsChallans] = useState<NpsChallanBatch[]>([
     { id: 'chl-mar-2026', month: 'Mar 2026', employees: 436, amount: 3924000, status: 'Draft', dueDate: '05 Apr 2026' },
     { id: 'chl-feb-2026', month: 'Feb 2026', employees: 424, amount: 3782000, status: 'Uploaded', dueDate: '05 Mar 2026' },
@@ -234,9 +259,47 @@ export const HRContent: React.FC<HRContentProps> = ({ activeTab, onTabChange }) 
     localStorage.setItem(NPS_POLICY_KEY, JSON.stringify(npsPolicy));
   }, [npsPolicy]);
 
+  useEffect(() => {
+    localStorage.setItem(SALARY_PROVIDER_CONFIG_KEY, JSON.stringify(salaryProviderConfig));
+  }, [salaryProviderConfig]);
+
+  useEffect(() => {
+    localStorage.setItem(NPS_PROVIDER_CONFIG_KEY, JSON.stringify(npsProviderConfig));
+  }, [npsProviderConfig]);
+
   const updateEmployeeRecord = (employeeId: string, updater: (employee: any) => any) => {
     setEmployees(prev => prev.map(emp => (emp.id === employeeId ? updater(emp) : emp)));
     setSelectedEmployee((prev: any) => (prev?.id === employeeId ? updater(prev) : prev));
+  };
+
+  const toggleProviderAvailability = (
+    providerId: string,
+    setConfig: React.Dispatch<React.SetStateAction<{ enabledIds: string[]; defaultId: string }>>,
+    fallbackDefaultId: string,
+  ) => {
+    setConfig((prev) => {
+      const isEnabled = prev.enabledIds.includes(providerId);
+      if (isEnabled && prev.enabledIds.length === 1) return prev;
+
+      const enabledIds = isEnabled
+        ? prev.enabledIds.filter((id) => id !== providerId)
+        : [...prev.enabledIds, providerId];
+
+      return {
+        enabledIds,
+        defaultId: enabledIds.includes(prev.defaultId) ? prev.defaultId : enabledIds[0] || fallbackDefaultId,
+      };
+    });
+  };
+
+  const setDefaultProvider = (
+    providerId: string,
+    setConfig: React.Dispatch<React.SetStateAction<{ enabledIds: string[]; defaultId: string }>>,
+  ) => {
+    setConfig((prev) => ({
+      enabledIds: prev.enabledIds.includes(providerId) ? prev.enabledIds : [...prev.enabledIds, providerId],
+      defaultId: providerId,
+    }));
   };
 
   const npsEmployees = employees.filter(emp => emp.nps.enrollmentStatus === 'Enrolled');
@@ -256,6 +319,8 @@ export const HRContent: React.FC<HRContentProps> = ({ activeTab, onTabChange }) 
   ).length;
   const npsAverageContribution = npsEmployees.length > 0 ? Math.round(npsMonthlyEmployeeContribution / npsEmployees.length) : 0;
   const npsTotalMonthlyFlow = npsMonthlyEmployeeContribution + npsMonthlyEmployerContribution;
+  const enabledSalaryProvidersCount = salaryProviderConfig.enabledIds.length;
+  const enabledNpsProvidersCount = npsProviderConfig.enabledIds.length;
 
   type HRNudgeType =
     | 'salary-account'
@@ -327,7 +392,8 @@ export const HRContent: React.FC<HRContentProps> = ({ activeTab, onTabChange }) 
   const [lastNudgeSent, setLastNudgeSent] = useState<{ employeeId: string; at: number } | null>(null);
   const [quickNudgeOpen, setQuickNudgeOpen] = useState(false);
   const [quickNudgeEmployee, setQuickNudgeEmployee] = useState<any | null>(null);
-  const [npsSection, setNpsSection] = useState<'summary' | 'employees' | 'operations'>('summary');
+  const [benefitsSection, setBenefitsSection] = useState<'banking' | 'retirement' | 'insurance' | 'investments'>('banking');
+  const [npsSection, setNpsSection] = useState<'summary' | 'employees' | 'operations' | 'providers'>('summary');
   const [npsEmployeeSearch, setNpsEmployeeSearch] = useState('');
   const [npsEmployeeStatusFilter, setNpsEmployeeStatusFilter] = useState<'all' | 'enrolled' | 'invited' | 'pending' | 'not-invited'>('all');
   const [npsEmployeePayrollFilter, setNpsEmployeePayrollFilter] = useState<'all' | 'active' | 'pending' | 'not-started'>('all');
@@ -482,6 +548,14 @@ export const HRContent: React.FC<HRContentProps> = ({ activeTab, onTabChange }) 
       totalUsers: 0
     },
   ]);
+  const activeBenefitsSection = activeTab === 'nps' ? 'retirement' : benefitsSection;
+  const enabledBenefitsCount = benefits.filter((benefit) => benefit.enabled).length;
+  const benefitsByCategory = {
+    banking: benefits.filter((benefit) => benefit.category === 'Salary'),
+    retirement: benefits.filter((benefit) => benefit.category === 'Retirement'),
+    insurance: benefits.filter((benefit) => benefit.category === 'Insurance'),
+    investments: benefits.filter((benefit) => benefit.category === 'Investments'),
+  };
 
   const hrmsProviders = [
     { id: 'workday', name: 'Workday', icon: '💼', popular: true },
@@ -1140,8 +1214,14 @@ export const HRContent: React.FC<HRContentProps> = ({ activeTab, onTabChange }) 
                     Keep Overview lightweight while still surfacing adoption, pending action, and contribution flow.
                   </p>
                 </div>
-                <Button variant="outline" onClick={() => onTabChange('nps')}>
-                  Open NPS Hub
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setBenefitsSection('retirement');
+                    onTabChange('benefits');
+                  }}
+                >
+                  Open retirement program
                 </Button>
               </div>
               <div className="grid md:grid-cols-4 gap-3 mt-5">
@@ -1367,73 +1447,56 @@ export const HRContent: React.FC<HRContentProps> = ({ activeTab, onTabChange }) 
         </div>
       )}
 
-      {/* Benefits Tab */}
-      {activeTab === 'benefits' && (
+      {/* Benefits Workspace */}
+      {(activeTab === 'benefits' || activeTab === 'nps') && (
         <div className="space-y-6">
-          <div>
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Employee Benefits</h2>
-            <p className="text-gray-600 dark:text-gray-400 mt-1">Manage financial products and benefits for your employees</p>
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-600">
+                <Landmark className="w-3.5 h-3.5" />
+                Benefits workspace
+              </div>
+              <h2 className="text-2xl font-bold text-gray-900 mt-3">Benefits</h2>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Badge variant="secondary">{enabledBenefitsCount}/{benefits.length} active</Badge>
+              <Badge variant="secondary">{enabledSalaryProvidersCount} banks</Badge>
+              <Badge variant="secondary">{enabledNpsProvidersCount} NPS providers</Badge>
+            </div>
           </div>
 
-          <div className="grid md:grid-cols-2 gap-6">
-            {benefits.map((benefit) => (
-              <Card key={benefit.id} className="p-6">
-                <div className="flex items-start justify-between mb-4">
-                  <div className="flex-1">
-                    <div className="flex items-center space-x-2 mb-2">
-                      <h3 className="text-lg font-bold text-gray-900 dark:text-white">{benefit.name}</h3>
-                      <Badge variant="secondary">{benefit.category}</Badge>
-                    </div>
-                    <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">{benefit.description}</p>
-                    <p className="text-xs text-gray-500">Eligibility: {benefit.eligibility}</p>
+          <div className="flex flex-wrap gap-2">
+            {[
+              { id: 'banking', label: 'Banking', icon: Building2, summary: `${enabledSalaryProvidersCount} partner banks` },
+              { id: 'retirement', label: 'Retirement', icon: Wallet, summary: `${npsAdoptionRate}% NPS adoption` },
+              { id: 'insurance', label: 'Insurance', icon: Shield, summary: `${benefitsByCategory.insurance.filter((item) => item.enabled).length} plans enabled` },
+              { id: 'investments', label: 'Investments', icon: TrendingUp, summary: `${benefitsByCategory.investments.filter((item) => item.enabled).length} programs active` },
+            ].map((section) => {
+              const Icon = section.icon;
+              const isActive = activeBenefitsSection === section.id;
+              return (
+                <button
+                  key={section.id}
+                  onClick={() => setBenefitsSection(section.id as typeof benefitsSection)}
+                  className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-all ${
+                    isActive
+                      ? 'border-primary bg-primary/5 text-primary shadow-sm'
+                      : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50'
+                  }`}
+                >
+                  <div className={`rounded-xl p-2 ${isActive ? 'bg-primary text-white' : 'bg-gray-100 text-gray-700'}`}>
+                    <Icon className="w-4 h-4" />
                   </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={benefit.enabled}
-                      onChange={() => toggleBenefit(benefit.id)}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-purple-300 dark:peer-focus:ring-purple-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
-                  </label>
-                </div>
-
-                {benefit.enabled && (
                   <div>
-                    <div className="flex justify-between text-sm mb-2">
-                      <span className="text-gray-600 dark:text-gray-400">Utilization Rate</span>
-                      <span className="font-semibold text-gray-900 dark:text-white">{benefit.utilizationRate}%</span>
-                    </div>
-                    <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-                      <div
-                        className="bg-gradient-to-r from-[hsl(var(--primary))] to-purple-700 h-2 rounded-full"
-                        style={{ width: `${benefit.utilizationRate}%` }}
-                      />
-                    </div>
-                    <p className="text-xs text-gray-500 mt-1">{benefit.totalUsers} employees using this benefit</p>
+                    <p className="text-sm font-semibold">{section.label}</p>
+                    <p className="text-xs text-gray-500">{section.summary}</p>
                   </div>
-                )}
-
-                {!benefit.enabled && (
-                  <p className="text-sm text-gray-500 italic">This benefit is currently disabled for all employees</p>
-                )}
-              </Card>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* NPS Tab */}
-      {activeTab === 'nps' && (
-        <div className="space-y-6">
-          <div>
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white">NPS</h2>
-            <p className="text-gray-600 dark:text-gray-400 mt-1">
-              A focused view of adoption, employee participation, invites, and monthly contribution flow.
-            </p>
+                </button>
+              );
+            })}
           </div>
 
-          {npsBulkActionResult && (
+          {npsBulkActionResult && activeBenefitsSection === 'retirement' && (
             <Card className="p-4 border border-green-200 bg-green-50">
               <div className="flex items-center justify-between gap-3">
                 <p className="text-sm text-green-800">
@@ -1446,436 +1509,636 @@ export const HRContent: React.FC<HRContentProps> = ({ activeTab, onTabChange }) 
             </Card>
           )}
 
-          <div className="flex flex-wrap gap-2 border-b border-gray-200 dark:border-gray-700 pb-3">
-            {[
-              { id: 'summary', label: 'Summary' },
-              { id: 'employees', label: 'Employees' },
-              { id: 'operations', label: 'Operations' },
-            ].map((section) => (
-              <button
-                key={section.id}
-                onClick={() => setNpsSection(section.id as 'summary' | 'employees' | 'operations')}
-                className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
-                  npsSection === section.id
-                    ? 'bg-primary text-white'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300'
-                }`}
-              >
-                {section.label}
-              </button>
-            ))}
-          </div>
-
-          {npsSection === 'summary' && (
+          {activeBenefitsSection === 'banking' && (
             <div className="space-y-5">
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-                <Card className="p-5">
-                  <p className="text-sm text-gray-500">Opted in</p>
-                  <p className="text-3xl font-bold text-gray-900 dark:text-white mt-2">{npsEmployees.length}</p>
-                  <p className="text-xs text-gray-500 mt-2">{npsAdoptionRate}% of total employees</p>
-                </Card>
-                <Card className="p-5">
-                  <p className="text-sm text-gray-500">Monthly flow</p>
-                  <p className="text-3xl font-bold text-gray-900 dark:text-white mt-2">{formatCurrency(npsTotalMonthlyFlow)}</p>
-                  <p className="text-xs text-gray-500 mt-2">Employee + employer contribution combined</p>
-                </Card>
-                <Card className="p-5">
-                  <p className="text-sm text-gray-500">Invites and pending</p>
-                  <p className="text-3xl font-bold text-gray-900 dark:text-white mt-2">{npsInvitesSent + npsPendingAction}</p>
-                  <p className="text-xs text-gray-500 mt-2">{npsInvitesSent} invites live, {npsPendingAction} awaiting action</p>
-                </Card>
-                <Card className="p-5">
-                  <p className="text-sm text-gray-500">Average employee contribution</p>
-                  <p className="text-3xl font-bold text-gray-900 dark:text-white mt-2">{formatCurrency(npsAverageContribution)}</p>
-                  <p className="text-xs text-gray-500 mt-2">{npsLinkedPrans} active or linked PRAN records</p>
-                </Card>
-              </div>
-
-              <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
-                <Card className="p-5 xl:col-span-2 border border-orange-200 bg-gradient-to-br from-orange-50 via-white to-red-50">
-                  <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-                    <div>
-                      <p className="text-xs uppercase tracking-[0.18em] text-orange-700">Quick actions</p>
-                      <h3 className="text-xl font-bold text-gray-900 mt-2">Grow participation without clutter</h3>
-                      <p className="text-sm text-gray-600 mt-2 max-w-2xl">
-                        Focus on invitations, contribution coverage, and the employees still blocked on e-KYC, PRAN linking, or first payroll.
-                      </p>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button variant="outline" onClick={() => setNpsSection('employees')}>Open employee list</Button>
-                    </div>
+              <Card className="p-6">
+                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                  <div>
+                    <h3 className="text-lg font-bold text-gray-900">Salary account partner banks</h3>
                   </div>
-                  <div className="grid md:grid-cols-3 gap-3 mt-5">
-                    <div className="rounded-xl bg-white p-4 border border-orange-100">
-                      <p className="text-xs text-gray-500">Eligible to invite</p>
-                      <p className="text-xl font-bold text-gray-900 mt-1">{npsEligibleEmployees.length}</p>
-                    </div>
-                    <div className="rounded-xl bg-white p-4 border border-orange-100">
-                      <p className="text-xs text-gray-500">Pending payroll start</p>
-                      <p className="text-xl font-bold text-gray-900 mt-1">{npsPendingPayroll.length}</p>
-                    </div>
-                    <div className="rounded-xl bg-white p-4 border border-orange-100">
-                      <p className="text-xs text-gray-500">Backlog amount</p>
-                      <p className="text-xl font-bold text-gray-900 mt-1">{formatCurrency(npsContributionBacklog)}</p>
-                    </div>
-                  </div>
-                </Card>
-
-                <Card className="p-5">
-                  <h3 className="text-base font-semibold text-gray-900 dark:text-white">Contribution mix</h3>
-                  <div className="space-y-4 mt-4">
-                    <div>
-                      <div className="flex items-center justify-between text-sm mb-2">
-                        <span className="text-gray-600">Employee contribution</span>
-                        <span className="font-semibold text-gray-900">{formatCurrency(npsMonthlyEmployeeContribution)}</span>
-                      </div>
-                      <div className="h-2 rounded-full bg-gray-100 overflow-hidden">
-                        <div className="h-full rounded-full bg-blue-600" style={{ width: `${npsTotalMonthlyFlow ? Math.round((npsMonthlyEmployeeContribution / npsTotalMonthlyFlow) * 100) : 0}%` }} />
-                      </div>
-                    </div>
-                    <div>
-                      <div className="flex items-center justify-between text-sm mb-2">
-                        <span className="text-gray-600">Employer contribution</span>
-                        <span className="font-semibold text-gray-900">{formatCurrency(npsMonthlyEmployerContribution)}</span>
-                      </div>
-                      <div className="h-2 rounded-full bg-gray-100 overflow-hidden">
-                        <div className="h-full rounded-full bg-emerald-500" style={{ width: `${npsTotalMonthlyFlow ? Math.round((npsMonthlyEmployerContribution / npsTotalMonthlyFlow) * 100) : 0}%` }} />
-                      </div>
-                    </div>
-                  </div>
-                </Card>
-              </div>
-            </div>
-          )}
-
-          {npsSection === 'employees' && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <Card className="p-4">
-                  <p className="text-xs text-gray-500">Opted</p>
-                  <p className="text-2xl font-bold text-gray-900 mt-1">{npsEmployees.length}</p>
-                </Card>
-                <Card className="p-4">
-                  <p className="text-xs text-gray-500">Invited</p>
-                  <p className="text-2xl font-bold text-gray-900 mt-1">{npsInvitesSent}</p>
-                </Card>
-                <Card className="p-4">
-                  <p className="text-xs text-gray-500">Awaiting action</p>
-                  <p className="text-2xl font-bold text-gray-900 mt-1">{npsPendingAction}</p>
-                </Card>
-                <Card className="p-4">
-                  <p className="text-xs text-gray-500">Avg monthly contribution</p>
-                  <p className="text-2xl font-bold text-gray-900 mt-1">{formatCurrency(npsAverageContribution)}</p>
-                </Card>
-              </div>
-
-              <Card className="p-4">
-                <div className="flex flex-col gap-4">
-                  <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                    <Input
-                      value={npsEmployeeSearch}
-                      onChange={(e) => setNpsEmployeeSearch(e.target.value)}
-                      placeholder="Search by employee, ID, department, or PRAN..."
-                      className="flex-1"
-                    />
-                    <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        onClick={() => openNpsCampaign('reminder')}
-                        disabled={npsSelectedEmployeeIds.length === 0}
-                      >
-                        Prepare reminder
-                      </Button>
-                      <Button
-                        onClick={() => openNpsCampaign('invite')}
-                        disabled={npsSelectedEmployeeIds.length === 0}
-                      >
-                        Invite employees
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-gray-200">
-                    <div className="flex items-center gap-2">
-                      <label className="text-sm text-gray-600">Status:</label>
-                      <select
-                        value={npsEmployeeStatusFilter}
-                        onChange={(e) => setNpsEmployeeStatusFilter(e.target.value as 'all' | 'enrolled' | 'invited' | 'pending' | 'not-invited')}
-                        className="text-sm border border-gray-300 rounded-md px-3 py-2 bg-white text-gray-900"
-                      >
-                        <option value="all">All</option>
-                        <option value="enrolled">Opted in</option>
-                        <option value="invited">Invited</option>
-                        <option value="pending">Pending action</option>
-                        <option value="not-invited">Not invited</option>
-                      </select>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <label className="text-sm text-gray-600">Payroll:</label>
-                      <select
-                        value={npsEmployeePayrollFilter}
-                        onChange={(e) => setNpsEmployeePayrollFilter(e.target.value as 'all' | 'active' | 'pending' | 'not-started')}
-                        className="text-sm border border-gray-300 rounded-md px-3 py-2 bg-white text-gray-900"
-                      >
-                        <option value="all">All</option>
-                        <option value="active">Active</option>
-                        <option value="pending">Pending</option>
-                        <option value="not-started">Not started</option>
-                      </select>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <label className="text-sm text-gray-600">Department:</label>
-                      <select
-                        value={npsEmployeeDepartmentFilter}
-                        onChange={(e) => setNpsEmployeeDepartmentFilter(e.target.value)}
-                        className="text-sm border border-gray-300 rounded-md px-3 py-2 bg-white text-gray-900"
-                      >
-                        <option value="all">All Departments</option>
-                        <option value="Engineering">Engineering</option>
-                        <option value="Marketing">Marketing</option>
-                        <option value="Sales">Sales</option>
-                        <option value="Operations">Operations</option>
-                        <option value="HR">HR</option>
-                        <option value="Finance">Finance</option>
-                        <option value="Product">Product</option>
-                        <option value="Design">Design</option>
-                        <option value="Customer Success">Customer Success</option>
-                        <option value="IT">IT</option>
-                        <option value="Legal">Legal</option>
-                        <option value="Administration">Administration</option>
-                      </select>
-                    </div>
-                    {(npsEmployeeSearch || npsEmployeeStatusFilter !== 'all' || npsEmployeePayrollFilter !== 'all' || npsEmployeeDepartmentFilter !== 'all') && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setNpsEmployeeSearch('');
-                          setNpsEmployeeStatusFilter('all');
-                          setNpsEmployeePayrollFilter('all');
-                          setNpsEmployeeDepartmentFilter('all');
-                        }}
-                      >
-                        Clear filters
-                      </Button>
-                    )}
-                    <div className="ml-auto text-xs text-gray-500">
-                      Showing {npsFilteredEmployeeRows.length} employees
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-gray-50 px-3 py-2">
-                    <div className="text-sm text-gray-700">
-                      {npsSelectedEmployeeIds.length === 0
-                        ? 'Select employees with the checkbox column, then use Invite employees or Prepare reminder.'
-                        : `${npsSelectedEmployeeIds.length} employee${npsSelectedEmployeeIds.length === 1 ? '' : 's'} selected. ${
-                            npsInviteTargets.length > 0
-                              ? `${npsInviteTargets.length} can be invited. `
-                              : ''
-                          }${npsReminderTargets.length > 0 ? `${npsReminderTargets.length} can be reminded.` : ''}`}
-                    </div>
-                    <div className="flex gap-2">
-                      <Button variant="outline" size="sm" onClick={toggleSelectAllVisibleNpsEmployees}>
-                        {allVisibleNpsRowsSelected ? 'Unselect visible' : 'Select visible'}
-                      </Button>
-                      <Button variant="outline" size="sm" onClick={clearSelectedNpsEmployees} disabled={npsSelectedEmployeeIds.length === 0}>
-                        Clear selection
-                      </Button>
-                    </div>
+                  <div className="flex items-center gap-3">
+                    <Badge variant="secondary">{enabledSalaryProvidersCount} enabled</Badge>
+                    <label className="relative inline-flex items-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={benefitsByCategory.banking[0]?.enabled || false}
+                        onChange={() => benefitsByCategory.banking[0] && toggleBenefit(benefitsByCategory.banking[0].id)}
+                        className="sr-only peer"
+                      />
+                      <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-200 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
+                    </label>
                   </div>
                 </div>
-              </Card>
 
-              <Card className="overflow-hidden">
-                <div className="p-4 border-b border-gray-200 dark:border-gray-700">
-                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Employee participation</h3>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead className="bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-                      <tr>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
-                          <input
-                            type="checkbox"
-                            checked={allVisibleNpsRowsSelected}
-                            onChange={toggleSelectAllVisibleNpsEmployees}
-                            aria-label="Select all visible employees"
-                          />
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Employee</th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Status</th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Contribution</th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">PRAN</th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Payroll</th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                      {npsFilteredEmployeeRows.map((emp) => (
-                        <tr key={emp.id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <input
-                              type="checkbox"
-                              checked={npsSelectedEmployeeIds.includes(emp.id)}
-                              onChange={() => toggleNpsEmployeeSelection(emp.id)}
-                              aria-label={`Select ${emp.name}`}
-                            />
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <p className="text-sm font-medium text-gray-900 dark:text-white">{emp.name}</p>
-                            <p className="text-xs text-gray-500">{emp.id}</p>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="flex items-center gap-2">
-                              <Badge className={
-                                emp.nps.enrollmentStatus === 'Enrolled'
-                                  ? 'bg-green-100 text-green-700'
-                                  : emp.nps.enrollmentStatus === 'Invitation sent'
-                                    ? 'bg-blue-100 text-blue-700'
-                                    : 'bg-yellow-100 text-yellow-700'
-                              }>
-                                {emp.nps.enrollmentStatus}
-                              </Badge>
-                              {isRecentlyInvitedToNps(emp.id) && (
-                                <Badge className="bg-green-100 text-green-700 border-green-200">
-                                  Sent
-                                </Badge>
+                <div className="grid md:grid-cols-2 gap-4 mt-5">
+                  {salaryProviderCatalog.map((provider) => {
+                    const enabled = salaryProviderConfig.enabledIds.includes(provider.id);
+                    const isDefault = salaryProviderConfig.defaultId === provider.id;
+
+                    return (
+                      <div
+                        key={provider.id}
+                        className={`rounded-2xl border p-5 ${
+                          enabled ? "border-blue-200 bg-blue-50/60" : "border-gray-200 bg-white"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="flex items-start gap-3">
+                            <div
+                              className={`rounded-xl p-3 flex items-center justify-center overflow-hidden ${
+                                provider.logoUrl ? 'bg-white border border-gray-200' : enabled ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'
+                              }`}
+                            >
+                              {provider.logoUrl ? (
+                                <img src={provider.logoUrl} alt={`${provider.name} logo`} className="h-6 w-6 object-contain" />
+                              ) : (
+                                <Landmark className="w-5 h-5" />
                               )}
                             </div>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
-                            {emp.nps.contributionAmount > 0 ? `${formatCurrency(emp.nps.contributionAmount)}/month` : 'Not started'}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">{emp.nps.pran}</td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">{emp.nps.payrollStatus}</td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="flex items-center gap-2">
-                              <Button variant="outline" size="sm" onClick={() => openQuickNudge(emp)}>Remind</Button>
-                              <Button variant="outline" size="sm" onClick={() => handleViewEmployee(emp)}>View</Button>
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <p className="text-base font-semibold text-gray-900">{provider.name}</p>
+                                {isDefault && <Badge className="bg-blue-100 text-blue-700 border-blue-200">Default</Badge>}
+                              </div>
+                              <p className="text-sm text-gray-600 mt-2">{provider.description}</p>
+                              <div className="flex flex-wrap gap-2 mt-3">
+                                <Badge variant="secondary">{provider.branch}</Badge>
+                                <Badge variant="secondary">{provider.ifsc}</Badge>
+                              </div>
                             </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between mt-5 pt-4 border-t border-gray-200">
+                          <label className="flex items-center gap-2 text-sm text-gray-700">
+                            <input
+                              type="radio"
+                              name="salary-provider-default"
+                              checked={isDefault}
+                              onChange={() => setDefaultProvider(provider.id, setSalaryProviderConfig)}
+                            />
+                            Make default
+                          </label>
+                          <label className="relative inline-flex items-center cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={enabled}
+                              onChange={() =>
+                                toggleProviderAvailability(provider.id, setSalaryProviderConfig, defaultSalaryProviderConfig.defaultId)
+                              }
+                              className="sr-only peer"
+                            />
+                            <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-200 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
+                          </label>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </Card>
             </div>
           )}
 
-          {npsSection === 'operations' && (
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-              <Card className="p-5">
-                <div className="flex items-center justify-between mb-4">
-                  <div>
-                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Policy</h3>
-                    <p className="text-xs text-gray-500 mt-1">Contribution limits and employer rules</p>
-                  </div>
-                  <Badge variant="secondary">Auto-saved</Badge>
-                </div>
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-xs font-medium text-gray-700">Min contribution</label>
-                    <select
-                      value={npsPolicy.minEmployeeContribution}
-                      onChange={(e) => updateNpsPolicy('minEmployeeContribution', Number(e.target.value))}
-                      className="mt-1 w-full text-sm border border-gray-300 rounded-md px-3 py-2 bg-white text-gray-900"
-                    >
-                      {[1000, 1500, 2000, 2500].map((value) => (
-                        <option key={value} value={value}>{formatCurrency(value)}/month</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="text-xs font-medium text-gray-700">Max contribution</label>
-                    <select
-                      value={npsPolicy.maxEmployeeContribution}
-                      onChange={(e) => updateNpsPolicy('maxEmployeeContribution', Number(e.target.value))}
-                      className="mt-1 w-full text-sm border border-gray-300 rounded-md px-3 py-2 bg-white text-gray-900"
-                    >
-                      {[8000, 10000, 12000, 15000].map((value) => (
-                        <option key={value} value={value}>{formatCurrency(value)}/month</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="text-xs font-medium text-gray-700">Employer rate</label>
-                    <select
-                      value={npsPolicy.employerContributionRate}
-                      onChange={(e) => updateNpsPolicy('employerContributionRate', Number(e.target.value))}
-                      className="mt-1 w-full text-sm border border-gray-300 rounded-md px-3 py-2 bg-white text-gray-900"
-                    >
-                      {[3, 4, 5, 6].map((value) => (
-                        <option key={value} value={value}>{value}% of annual salary</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="text-xs font-medium text-gray-700">Deduction day</label>
-                    <select
-                      value={npsPolicy.deductionDay}
-                      onChange={(e) => updateNpsPolicy('deductionDay', e.target.value)}
-                      className="mt-1 w-full text-sm border border-gray-300 rounded-md px-3 py-2 bg-white text-gray-900"
-                    >
-                      <option value="25">25th of every month</option>
-                      <option value="28">28th of every month</option>
-                      <option value="30">30th of every month</option>
-                    </select>
-                  </div>
-                </div>
-              </Card>
+          {activeBenefitsSection === 'retirement' && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { id: 'summary', label: 'Overview' },
+                  { id: 'employees', label: 'Enrollment' },
+                  { id: 'operations', label: 'Operations' },
+                  { id: 'providers', label: 'Providers' },
+                ].map((section) => (
+                  <button
+                    key={section.id}
+                    onClick={() => setNpsSection(section.id as 'summary' | 'employees' | 'operations' | 'providers')}
+                    className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
+                      npsSection === section.id
+                        ? 'bg-primary text-white'
+                        : 'bg-white border border-gray-200 text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    {section.label}
+                  </button>
+                ))}
+              </div>
 
-              <Card className="p-5">
-                <div className="flex items-center justify-between mb-4">
-                  <div>
-                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Payroll and challans</h3>
-                    <p className="text-xs text-gray-500 mt-1">Monthly batches and reconciliation</p>
+              {npsSection === 'summary' && (
+                <div className="space-y-5">
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+                    <Card className="p-5">
+                      <p className="text-sm text-gray-500">Opted in</p>
+                      <p className="text-3xl font-bold text-gray-900 mt-2">{npsEmployees.length}</p>
+                      <p className="text-xs text-gray-500 mt-2">{npsAdoptionRate}% of total employees</p>
+                    </Card>
+                    <Card className="p-5">
+                      <p className="text-sm text-gray-500">Monthly flow</p>
+                      <p className="text-3xl font-bold text-gray-900 mt-2">{formatCurrency(npsTotalMonthlyFlow)}</p>
+                      <p className="text-xs text-gray-500 mt-2">Employee + employer contribution combined</p>
+                    </Card>
+                    <Card className="p-5">
+                      <p className="text-sm text-gray-500">Invites and pending</p>
+                      <p className="text-3xl font-bold text-gray-900 mt-2">{npsInvitesSent + npsPendingAction}</p>
+                      <p className="text-xs text-gray-500 mt-2">{npsInvitesSent} invites live, {npsPendingAction} awaiting action</p>
+                    </Card>
+                    <Card className="p-5">
+                      <p className="text-sm text-gray-500">Average employee contribution</p>
+                      <p className="text-3xl font-bold text-gray-900 mt-2">{formatCurrency(npsAverageContribution)}</p>
+                      <p className="text-xs text-gray-500 mt-2">{npsLinkedPrans} active or linked PRAN records</p>
+                    </Card>
                   </div>
-                  <RefreshCw className="w-5 h-5 text-gray-400" />
-                </div>
-                <div className="space-y-3">
-                  {npsChallans.map((batch) => (
-                    <div key={batch.id} className="rounded-xl border border-gray-200 p-4">
-                      <div className="flex items-center justify-between gap-3">
+
+                  <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
+                    <Card className="p-5 xl:col-span-2 border border-orange-200 bg-gradient-to-br from-orange-50 via-white to-red-50">
+                      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                         <div>
-                          <p className="text-sm font-semibold text-gray-900 dark:text-white">{batch.month}</p>
-                          <p className="text-xs text-gray-500">{batch.employees} employees</p>
+                          <p className="text-xs uppercase tracking-[0.18em] text-orange-700">Program focus</p>
+                          <h3 className="text-xl font-bold text-gray-900 mt-2">Guide enrollment without overwhelming HR</h3>
+                          <p className="text-sm text-gray-600 mt-2 max-w-2xl">
+                            Keep invitations, contribution coverage, and first-payroll readiness at the center. Provider administration now lives in its own tab.
+                          </p>
                         </div>
-                        <Badge variant="secondary">{batch.status}</Badge>
-                      </div>
-                      <div className="flex items-center justify-between mt-3">
-                        <p className="text-sm font-semibold text-gray-900 dark:text-white">{formatCurrency(batch.amount)}</p>
                         <div className="flex gap-2">
-                          <Button size="sm" variant="outline" onClick={() => updateChallanStatus(batch.id, 'Uploaded')}>Upload</Button>
-                          <Button size="sm" onClick={() => updateChallanStatus(batch.id, 'Reconciled')}>Reconcile</Button>
+                          <Button variant="outline" onClick={() => setNpsSection('employees')}>Open enrollment</Button>
                         </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              </Card>
+                      <div className="grid md:grid-cols-3 gap-3 mt-5">
+                        <div className="rounded-xl bg-white p-4 border border-orange-100">
+                          <p className="text-xs text-gray-500">Eligible to invite</p>
+                          <p className="text-xl font-bold text-gray-900 mt-1">{npsEligibleEmployees.length}</p>
+                        </div>
+                        <div className="rounded-xl bg-white p-4 border border-orange-100">
+                          <p className="text-xs text-gray-500">Pending payroll start</p>
+                          <p className="text-xl font-bold text-gray-900 mt-1">{npsPendingPayroll.length}</p>
+                        </div>
+                        <div className="rounded-xl bg-white p-4 border border-orange-100">
+                          <p className="text-xs text-gray-500">Backlog amount</p>
+                          <p className="text-xl font-bold text-gray-900 mt-1">{formatCurrency(npsContributionBacklog)}</p>
+                        </div>
+                      </div>
+                    </Card>
 
-              <Card className="p-5 xl:col-span-2">
-                <div className="flex items-center justify-between mb-4">
-                  <div>
-                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Lifecycle queue</h3>
-                    <p className="text-xs text-gray-500 mt-1">Joiners, exits, and PRAN-linking cases that need action</p>
+                    <Card className="p-5">
+                      <h3 className="text-base font-semibold text-gray-900">Contribution mix</h3>
+                      <div className="space-y-4 mt-4">
+                        <div>
+                          <div className="flex items-center justify-between text-sm mb-2">
+                            <span className="text-gray-600">Employee contribution</span>
+                            <span className="font-semibold text-gray-900">{formatCurrency(npsMonthlyEmployeeContribution)}</span>
+                          </div>
+                          <div className="h-2 rounded-full bg-gray-100 overflow-hidden">
+                            <div className="h-full rounded-full bg-blue-600" style={{ width: `${npsTotalMonthlyFlow ? Math.round((npsMonthlyEmployeeContribution / npsTotalMonthlyFlow) * 100) : 0}%` }} />
+                          </div>
+                        </div>
+                        <div>
+                          <div className="flex items-center justify-between text-sm mb-2">
+                            <span className="text-gray-600">Employer contribution</span>
+                            <span className="font-semibold text-gray-900">{formatCurrency(npsMonthlyEmployerContribution)}</span>
+                          </div>
+                          <div className="h-2 rounded-full bg-gray-100 overflow-hidden">
+                            <div className="h-full rounded-full bg-emerald-500" style={{ width: `${npsTotalMonthlyFlow ? Math.round((npsMonthlyEmployerContribution / npsTotalMonthlyFlow) * 100) : 0}%` }} />
+                          </div>
+                        </div>
+                      </div>
+                    </Card>
                   </div>
                 </div>
-                <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
-                  {npsPendingLifecycle.map((emp) => (
-                    <div key={emp.id} className="rounded-xl border border-gray-200 p-4">
-                      <p className="text-sm font-semibold text-gray-900 dark:text-white">{emp.name}</p>
-                      <p className="text-xs text-gray-500 mt-1">{emp.id} • {emp.nps.lifecycleEvent}</p>
-                      <p className="text-xs text-gray-500 mt-2">Status: {emp.nps.enrollmentStatus}</p>
-                      <div className="flex gap-2 mt-3">
-                        <Button size="sm" variant="outline" onClick={() => handleViewEmployee(emp)}>Open</Button>
-                        <Button size="sm" onClick={() => resolveLifecycleEvent(emp.id)}>Resolve</Button>
+              )}
+
+              {npsSection === 'employees' && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <Card className="p-4">
+                      <p className="text-xs text-gray-500">Opted</p>
+                      <p className="text-2xl font-bold text-gray-900 mt-1">{npsEmployees.length}</p>
+                    </Card>
+                    <Card className="p-4">
+                      <p className="text-xs text-gray-500">Invited</p>
+                      <p className="text-2xl font-bold text-gray-900 mt-1">{npsInvitesSent}</p>
+                    </Card>
+                    <Card className="p-4">
+                      <p className="text-xs text-gray-500">Awaiting action</p>
+                      <p className="text-2xl font-bold text-gray-900 mt-1">{npsPendingAction}</p>
+                    </Card>
+                    <Card className="p-4">
+                      <p className="text-xs text-gray-500">Avg monthly contribution</p>
+                      <p className="text-2xl font-bold text-gray-900 mt-1">{formatCurrency(npsAverageContribution)}</p>
+                    </Card>
+                  </div>
+
+                  <Card className="p-4">
+                    <div className="flex flex-col gap-4">
+                      <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+                        <Input
+                          value={npsEmployeeSearch}
+                          onChange={(e) => setNpsEmployeeSearch(e.target.value)}
+                          placeholder="Search by employee, ID, department, or PRAN..."
+                          className="flex-1"
+                        />
+                        <div className="flex gap-2">
+                          <Button
+                            variant="outline"
+                            onClick={() => openNpsCampaign('reminder')}
+                            disabled={npsSelectedEmployeeIds.length === 0}
+                          >
+                            Prepare reminder
+                          </Button>
+                          <Button
+                            onClick={() => openNpsCampaign('invite')}
+                            disabled={npsSelectedEmployeeIds.length === 0}
+                          >
+                            Invite employees
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-gray-200">
+                        <div className="flex items-center gap-2">
+                          <label className="text-sm text-gray-600">Status:</label>
+                          <select
+                            value={npsEmployeeStatusFilter}
+                            onChange={(e) => setNpsEmployeeStatusFilter(e.target.value as 'all' | 'enrolled' | 'invited' | 'pending' | 'not-invited')}
+                            className="text-sm border border-gray-300 rounded-md px-3 py-2 bg-white text-gray-900"
+                          >
+                            <option value="all">All</option>
+                            <option value="enrolled">Opted in</option>
+                            <option value="invited">Invited</option>
+                            <option value="pending">Pending action</option>
+                            <option value="not-invited">Not invited</option>
+                          </select>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <label className="text-sm text-gray-600">Payroll:</label>
+                          <select
+                            value={npsEmployeePayrollFilter}
+                            onChange={(e) => setNpsEmployeePayrollFilter(e.target.value as 'all' | 'active' | 'pending' | 'not-started')}
+                            className="text-sm border border-gray-300 rounded-md px-3 py-2 bg-white text-gray-900"
+                          >
+                            <option value="all">All</option>
+                            <option value="active">Active</option>
+                            <option value="pending">Pending</option>
+                            <option value="not-started">Not started</option>
+                          </select>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <label className="text-sm text-gray-600">Department:</label>
+                          <select
+                            value={npsEmployeeDepartmentFilter}
+                            onChange={(e) => setNpsEmployeeDepartmentFilter(e.target.value)}
+                            className="text-sm border border-gray-300 rounded-md px-3 py-2 bg-white text-gray-900"
+                          >
+                            <option value="all">All Departments</option>
+                            <option value="Engineering">Engineering</option>
+                            <option value="Marketing">Marketing</option>
+                            <option value="Sales">Sales</option>
+                            <option value="Operations">Operations</option>
+                            <option value="HR">HR</option>
+                            <option value="Finance">Finance</option>
+                            <option value="Product">Product</option>
+                            <option value="Design">Design</option>
+                            <option value="Customer Success">Customer Success</option>
+                            <option value="IT">IT</option>
+                            <option value="Legal">Legal</option>
+                            <option value="Administration">Administration</option>
+                          </select>
+                        </div>
+                        {(npsEmployeeSearch || npsEmployeeStatusFilter !== 'all' || npsEmployeePayrollFilter !== 'all' || npsEmployeeDepartmentFilter !== 'all') && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setNpsEmployeeSearch('');
+                              setNpsEmployeeStatusFilter('all');
+                              setNpsEmployeePayrollFilter('all');
+                              setNpsEmployeeDepartmentFilter('all');
+                            }}
+                          >
+                            Clear filters
+                          </Button>
+                        )}
+                        <div className="ml-auto text-xs text-gray-500">
+                          Showing {npsFilteredEmployeeRows.length} employees
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-gray-50 px-3 py-2">
+                        <div className="text-sm text-gray-700">
+                          {npsSelectedEmployeeIds.length === 0
+                            ? 'Select employees with the checkbox column, then use Invite employees or Prepare reminder.'
+                            : `${npsSelectedEmployeeIds.length} employee${npsSelectedEmployeeIds.length === 1 ? '' : 's'} selected. ${
+                                npsInviteTargets.length > 0
+                                  ? `${npsInviteTargets.length} can be invited. `
+                                  : ''
+                              }${npsReminderTargets.length > 0 ? `${npsReminderTargets.length} can be reminded.` : ''}`}
+                        </div>
+                        <div className="flex gap-2">
+                          <Button variant="outline" size="sm" onClick={toggleSelectAllVisibleNpsEmployees}>
+                            {allVisibleNpsRowsSelected ? 'Unselect visible' : 'Select visible'}
+                          </Button>
+                          <Button variant="outline" size="sm" onClick={clearSelectedNpsEmployees} disabled={npsSelectedEmployeeIds.length === 0}>
+                            Clear selection
+                          </Button>
+                        </div>
                       </div>
                     </div>
-                  ))}
+                  </Card>
+
+                  <Card className="overflow-hidden">
+                    <div className="p-4 border-b border-gray-200 dark:border-gray-700">
+                      <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Employee participation</h3>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full">
+                        <thead className="bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+                          <tr>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
+                              <input
+                                type="checkbox"
+                                checked={allVisibleNpsRowsSelected}
+                                onChange={toggleSelectAllVisibleNpsEmployees}
+                                aria-label="Select all visible employees"
+                              />
+                            </th>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Employee</th>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Status</th>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Contribution</th>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">PRAN</th>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Payroll</th>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                          {npsFilteredEmployeeRows.map((emp) => (
+                            <tr key={emp.id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <input
+                                  type="checkbox"
+                                  checked={npsSelectedEmployeeIds.includes(emp.id)}
+                                  onChange={() => toggleNpsEmployeeSelection(emp.id)}
+                                  aria-label={`Select ${emp.name}`}
+                                />
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <p className="text-sm font-medium text-gray-900 dark:text-white">{emp.name}</p>
+                                <p className="text-xs text-gray-500">{emp.id}</p>
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <div className="flex items-center gap-2">
+                                  <Badge className={
+                                    emp.nps.enrollmentStatus === 'Enrolled'
+                                      ? 'bg-green-100 text-green-700'
+                                      : emp.nps.enrollmentStatus === 'Invitation sent'
+                                        ? 'bg-blue-100 text-blue-700'
+                                        : 'bg-yellow-100 text-yellow-700'
+                                  }>
+                                    {emp.nps.enrollmentStatus}
+                                  </Badge>
+                                  {isRecentlyInvitedToNps(emp.id) && (
+                                    <Badge className="bg-green-100 text-green-700 border-green-200">
+                                      Sent
+                                    </Badge>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+                                {emp.nps.contributionAmount > 0 ? `${formatCurrency(emp.nps.contributionAmount)}/month` : 'Not started'}
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">{emp.nps.pran}</td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">{emp.nps.payrollStatus}</td>
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <div className="flex items-center gap-2">
+                                  <Button variant="outline" size="sm" onClick={() => openQuickNudge(emp)}>Remind</Button>
+                                  <Button variant="outline" size="sm" onClick={() => handleViewEmployee(emp)}>View</Button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </Card>
                 </div>
-              </Card>
+              )}
+
+              {npsSection === 'operations' && (
+                <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+                  <Card className="p-5">
+                    <div className="flex items-center justify-between mb-4">
+                      <div>
+                        <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Policy</h3>
+                        <p className="text-xs text-gray-500 mt-1">Contribution limits and employer rules</p>
+                      </div>
+                      <Badge variant="secondary">Auto-saved</Badge>
+                    </div>
+                    <div className="grid sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="text-xs font-medium text-gray-700">Min contribution</label>
+                        <select
+                          value={npsPolicy.minEmployeeContribution}
+                          onChange={(e) => updateNpsPolicy('minEmployeeContribution', Number(e.target.value))}
+                          className="mt-1 w-full text-sm border border-gray-300 rounded-md px-3 py-2 bg-white text-gray-900"
+                        >
+                          {[1000, 1500, 2000, 2500].map((value) => (
+                            <option key={value} value={value}>{formatCurrency(value)}/month</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="text-xs font-medium text-gray-700">Max contribution</label>
+                        <select
+                          value={npsPolicy.maxEmployeeContribution}
+                          onChange={(e) => updateNpsPolicy('maxEmployeeContribution', Number(e.target.value))}
+                          className="mt-1 w-full text-sm border border-gray-300 rounded-md px-3 py-2 bg-white text-gray-900"
+                        >
+                          {[8000, 10000, 12000, 15000].map((value) => (
+                            <option key={value} value={value}>{formatCurrency(value)}/month</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="text-xs font-medium text-gray-700">Employer rate</label>
+                        <select
+                          value={npsPolicy.employerContributionRate}
+                          onChange={(e) => updateNpsPolicy('employerContributionRate', Number(e.target.value))}
+                          className="mt-1 w-full text-sm border border-gray-300 rounded-md px-3 py-2 bg-white text-gray-900"
+                        >
+                          {[3, 4, 5, 6].map((value) => (
+                            <option key={value} value={value}>{value}% of annual salary</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="text-xs font-medium text-gray-700">Deduction day</label>
+                        <select
+                          value={npsPolicy.deductionDay}
+                          onChange={(e) => updateNpsPolicy('deductionDay', e.target.value)}
+                          className="mt-1 w-full text-sm border border-gray-300 rounded-md px-3 py-2 bg-white text-gray-900"
+                        >
+                          <option value="25">25th of every month</option>
+                          <option value="28">28th of every month</option>
+                          <option value="30">30th of every month</option>
+                        </select>
+                      </div>
+                    </div>
+                  </Card>
+
+                  <Card className="p-5">
+                    <div className="flex items-center justify-between mb-4">
+                      <div>
+                        <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Payroll and challans</h3>
+                        <p className="text-xs text-gray-500 mt-1">Monthly batches and reconciliation</p>
+                      </div>
+                      <RefreshCw className="w-5 h-5 text-gray-400" />
+                    </div>
+                    <div className="space-y-3">
+                      {npsChallans.map((batch) => (
+                        <div key={batch.id} className="rounded-xl border border-gray-200 p-4">
+                          <div className="flex items-center justify-between gap-3">
+                            <div>
+                              <p className="text-sm font-semibold text-gray-900 dark:text-white">{batch.month}</p>
+                              <p className="text-xs text-gray-500">{batch.employees} employees</p>
+                            </div>
+                            <Badge variant="secondary">{batch.status}</Badge>
+                          </div>
+                          <div className="flex items-center justify-between mt-3">
+                            <p className="text-sm font-semibold text-gray-900 dark:text-white">{formatCurrency(batch.amount)}</p>
+                            <div className="flex gap-2">
+                              <Button size="sm" variant="outline" onClick={() => updateChallanStatus(batch.id, 'Uploaded')}>Upload</Button>
+                              <Button size="sm" onClick={() => updateChallanStatus(batch.id, 'Reconciled')}>Reconcile</Button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </Card>
+
+                  <Card className="p-5 xl:col-span-2">
+                    <div className="flex items-center justify-between mb-4">
+                      <div>
+                        <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Lifecycle queue</h3>
+                        <p className="text-xs text-gray-500 mt-1">Joiners, exits, and PRAN-linking cases that need action</p>
+                      </div>
+                    </div>
+                    <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
+                      {npsPendingLifecycle.map((emp) => (
+                        <div key={emp.id} className="rounded-xl border border-gray-200 p-4">
+                          <p className="text-sm font-semibold text-gray-900 dark:text-white">{emp.name}</p>
+                          <p className="text-xs text-gray-500 mt-1">{emp.id} • {emp.nps.lifecycleEvent}</p>
+                          <p className="text-xs text-gray-500 mt-2">Status: {emp.nps.enrollmentStatus}</p>
+                          <div className="flex gap-2 mt-3">
+                            <Button size="sm" variant="outline" onClick={() => handleViewEmployee(emp)}>Open</Button>
+                            <Button size="sm" onClick={() => resolveLifecycleEvent(emp.id)}>Resolve</Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </Card>
+                </div>
+              )}
+
+              {npsSection === 'providers' && (
+                <Card className="p-6">
+                  <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+                    <div>
+                      <h3 className="text-lg font-semibold text-gray-900">Employee-facing NPS providers</h3>
+                      <p className="text-sm text-gray-600 mt-1">
+                        Employees can only choose from the NPS providers enabled here. Keep one default option for faster enrollment.
+                      </p>
+                    </div>
+                    <Badge variant="secondary">{enabledNpsProvidersCount} enabled</Badge>
+                  </div>
+
+                  <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4 mt-5">
+                    {npsProviderCatalog.map((provider) => {
+                      const enabled = npsProviderConfig.enabledIds.includes(provider.id);
+                      const isDefault = npsProviderConfig.defaultId === provider.id;
+
+                      return (
+                        <div
+                          key={provider.id}
+                          className={`rounded-2xl border p-5 ${
+                            enabled ? "border-orange-200 bg-orange-50/60" : "border-gray-200 bg-white"
+                          }`}
+                        >
+                          <div className="flex items-start gap-3">
+                            <div className={`rounded-xl p-3 ${enabled ? 'bg-orange-600 text-white' : 'bg-gray-100 text-gray-700'}`}>
+                              <Wallet className="w-5 h-5" />
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <p className="text-base font-semibold text-gray-900">{provider.name}</p>
+                                <Badge variant="secondary">{provider.model}</Badge>
+                                {isDefault && <Badge className="bg-orange-100 text-orange-700 border-orange-200">Default</Badge>}
+                              </div>
+                              <p className="text-sm text-gray-600 mt-2">{provider.description}</p>
+                            </div>
+                          </div>
+                          <div className="flex items-center justify-between mt-5 pt-4 border-t border-gray-200">
+                            <label className="flex items-center gap-2 text-sm text-gray-700">
+                              <input
+                                type="radio"
+                                name="nps-provider-default"
+                                checked={isDefault}
+                                onChange={() => setDefaultProvider(provider.id, setNpsProviderConfig)}
+                              />
+                              Make default
+                            </label>
+                            <label className="relative inline-flex items-center cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={enabled}
+                                onChange={() =>
+                                  toggleProviderAvailability(provider.id, setNpsProviderConfig, defaultNpsProviderConfig.defaultId)
+                                }
+                                className="sr-only peer"
+                              />
+                              <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-orange-200 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
+                            </label>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </Card>
+              )}
+            </div>
+          )}
+
+          {(activeBenefitsSection === 'insurance' || activeBenefitsSection === 'investments') && (
+            <div className="space-y-5">
+              <div className="grid md:grid-cols-2 gap-5">
+                {(activeBenefitsSection === 'insurance' ? benefitsByCategory.insurance : benefitsByCategory.investments).map((benefit) => (
+                  <Card key={benefit.id} className="p-6">
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-lg font-semibold text-gray-900">{benefit.name}</h3>
+                          <Badge variant="secondary">{benefit.category}</Badge>
+                        </div>
+                        <p className="text-sm text-gray-600 mt-2">{benefit.description}</p>
+                        <p className="text-xs text-gray-500 mt-2">Eligibility: {benefit.eligibility}</p>
+                      </div>
+                      <label className="relative inline-flex items-center cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={benefit.enabled}
+                          onChange={() => toggleBenefit(benefit.id)}
+                          className="sr-only peer"
+                        />
+                        <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-purple-200 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
+                      </label>
+                    </div>
+                    <div className="mt-5 rounded-xl bg-gray-50 p-4">
+                      <div className="flex justify-between text-sm mb-2">
+                        <span className="text-gray-600">Utilization Rate</span>
+                        <span className="font-semibold text-gray-900">{benefit.utilizationRate}%</span>
+                      </div>
+                      <div className="w-full bg-gray-200 rounded-full h-2">
+                        <div className="bg-gradient-to-r from-[hsl(var(--primary))] to-purple-700 h-2 rounded-full" style={{ width: `${benefit.utilizationRate}%` }} />
+                      </div>
+                      <p className="text-xs text-gray-500 mt-2">{benefit.totalUsers} employees using this benefit</p>
+                    </div>
+                  </Card>
+                ))}
+              </div>
             </div>
           )}
         </div>
